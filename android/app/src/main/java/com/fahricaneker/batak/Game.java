@@ -18,17 +18,23 @@ final class Game implements Serializable {
     int lastWinner;
     ArrayList<ArrayList<Integer>> hands=new ArrayList<>();
     ArrayList<Integer> table=new ArrayList<>(), seats=new ArrayList<>(), kitty=new ArrayList<>(), selected=new ArrayList<>();
+    static final String[] LEVELS={"Kolay","Normal","Zor","Çok zor"};
+    int difficulty=1, direction=-1;
+    Random rng=new Random();
+    long seen;
+    long[] excluded=new long[4];
+    int next(int p){return (p+direction+n)%n;}
     Game(int m){
         mode=m; n=m==3?3:4; size=m==3?16:13;
         total=new int[m==0?2:n]; deal();
     }
     void deal(){
-        first=turn=round++%n; owner=-1; trump=mode==2?0:-1;
+        first=turn=round==0?0:next(first); round++; seen=0; Arrays.fill(excluded,0); owner=-1; trump=mode==2?0:-1;
         bid=0; broken=false; phase=Phase.BID;
         calls=new int[n]; Arrays.fill(calls,-1); taken=new int[n];
         last.clear();lastSeats.clear();hands.clear(); kitty.clear(); selected.clear(); table.clear(); seats.clear();
         for(int i=0;i<52;i++) kitty.add(i);
-        Collections.shuffle(kitty);
+        Collections.shuffle(kitty,rng);
         for(int p=0;p<n;p++){
             ArrayList<Integer> h=new ArrayList<>();
             for(int i=0;i<size;i++)h.add(kitty.remove(kitty.size()-1));
@@ -40,7 +46,7 @@ final class Game implements Serializable {
         if(phase!=Phase.BID||v>size||((mode==2||v!=0)&&v<minimum()))throw new IllegalArgumentException();
         calls[turn]=v;
         if(mode==2){
-            turn=(turn+1)%n; if(turn==first)phase=Phase.PLAY;
+            turn=next(turn); if(turn==first)phase=Phase.PLAY;
             return;
         }
         if(v>0){owner=turn;bid=v;}
@@ -53,7 +59,7 @@ final class Game implements Serializable {
                 hands.get(turn).addAll(kitty); kitty.clear();
                 Collections.sort(hands.get(turn)); phase=Phase.BURY;
             }else phase=Phase.TRUMP;
-        }else do{turn=(turn+1)%n;}while(calls[turn]==0);
+        }else do{turn=next(turn);}while(calls[turn]==0);
     }
     void bury(){
         if(phase!=Phase.BURY||new HashSet<>(selected).size()!=4||selected.size()!=4||!hands.get(turn).containsAll(selected))throw new IllegalArgumentException();
@@ -87,12 +93,22 @@ final class Game implements Serializable {
     }
     void play(int card){
         if(phase!=Phase.PLAY||!legal().contains(card))throw new IllegalArgumentException();
+        if(!table.isEmpty()){
+            int lead=table.get(0)/13, top=table.get(winner());
+            if(card/13!=lead){
+                excluded[turn]|=Bot.suit(lead);
+                if(card/13!=trump)excluded[turn]|=Bot.suit(trump);
+            }
+            if(card/13==top/13&&card%13<top%13)
+                excluded[turn]|=Bot.suit(top/13)&(-1L<<(top+1));
+        }
+        seen|=1L<<card;
         hands.get(turn).remove(Integer.valueOf(card)); table.add(card);seats.add(turn);
         if(card/13==trump)broken=true;
         if(table.size()==n){
             last=new ArrayList<>(table);lastSeats=new ArrayList<>(seats);
             turn=lastWinner=seats.get(winner()); taken[turn]++; phase=Phase.TRICK;
-        }else turn=(turn+1)%n;
+        }else turn=next(turn);
     }
     int score(int i){
         int count=taken[i]+(mode==0?taken[i+2]:0);
@@ -110,24 +126,17 @@ final class Game implements Serializable {
         int suit=mode==2?0:preferred();
         switch(phase){
             case BID:
-                double strength=mode==0?3:mode==3?2:0;
-                for(int c:h)strength+=Math.max(0,c%13-8)*0.23+(c/13==suit?0.45:0);
-                int v=Math.max(1,Math.min(size,(int)Math.round(strength)));
-                call(v>=minimum()?v:0);break;
+                call(Bot.bid(this,suit));break;
             case BURY:
                 ArrayList<Integer> sorted=new ArrayList<>(h);
-                sorted.sort(Comparator.comparingInt(c->c%13+(c/13==suit?14:0)));
+                int[] lengths=new int[4];
+                for(int c:h)lengths[c/13]++;
+                sorted.sort(Comparator.comparingInt(c->c%13*3+(c/13==suit?55:0)
+                    +(difficulty>=2?lengths[c/13]+(c%13==12?60:0):0)));
                 selected.clear();selected.addAll(sorted.subList(0,4));bury();break;
             case TRUMP:choose(suit);break;
             case PLAY:
-                ArrayList<Integer> a=new ArrayList<>(legal());
-                a.sort(Comparator.comparingInt(c->c%13));
-                int pick=a.get(0);
-                if(table.isEmpty())pick=a.get(a.size()-1);
-                else if(mode!=0||seats.get(winner())%2!=turn%2){
-                    for(int c:a)if(power(c)>power(table.get(winner()))){pick=c;break;}
-                }
-                play(pick);break;
+                play(Bot.pick(this));break;
             case TRICK:
                 table.clear();seats.clear();phase=h.isEmpty()?Phase.DONE:Phase.PLAY;
                 if(phase==Phase.DONE)for(int i=0;i<total.length;i++)total[i]+=score(i);

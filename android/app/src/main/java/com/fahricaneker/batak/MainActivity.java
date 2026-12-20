@@ -34,7 +34,9 @@ public class MainActivity extends Activity {
         prefs=getSharedPreferences("table",MODE_PRIVATE);
         t.theme=prefs.getInt("felt",0);t.fast=prefs.getBoolean("fast",false);
         sound=prefs.getBoolean("sound",true);t.rounds=prefs.getInt("rounds",4);
-        if(b!=null)game=(Game)b.getSerializable("match");
+        t.difficulty=prefs.getInt("difficulty",1);
+        t.direction=prefs.getInt("direction",-1);
+        if(b!=null){game=(Game)b.getSerializable("match");t.rounds=b.getInt("currentRounds",t.rounds);}
         board=new Board();setContentView(board);immersive();
     }
     private void immersive(){
@@ -43,12 +45,12 @@ public class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)immersive();}
-    @Override public void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putSerializable("match",game);}
+    @Override public void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("currentRounds",t.rounds);b.putSerializable("match",game);}
     @Override public void onResume(){super.onResume();running=true;refresh();}
     @Override public void onPause(){running=false;stopClock();super.onPause();}
     private void stopClock(){clock.removeCallbacksAndMessages(null);collect=0;t.hover=down=-1;}
     private void refresh(){
-        stopClock();board.invalidate();
+        stopClock();if(game==null)t.rounds=prefs.getInt("rounds",4);board.invalidate();
         if(!running||paused||game==null||game.phase==DONE)return;
         if(game.phase==TRICK)clock.postDelayed(step,t.fast?760:1360);
         else if(game.turn!=0)clock.postDelayed(step,t.fast?360:725);
@@ -71,22 +73,50 @@ public class MainActivity extends Activity {
             .setMessage("Bu maçın puanları silinecek.").setNegativeButton("Devam et",null)
             .setPositiveButton("Ayrıl",(d,i)->game=null));
     }
+    private Game newMatch(int mode){
+        t.rounds=prefs.getInt("rounds",4);
+        Game result=new Game(mode);
+        result.direction=t.direction;result.difficulty=t.difficulty;
+        return result;
+    }
+    private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
+    private Spinner option(LinearLayout root,String title,String[] items,int choice){
+        TextView caption=new TextView(this);
+        caption.setText(title);caption.setTextColor(0xffffd58c);caption.setTextSize(14);
+        caption.setPadding(0,dp(10),0,0);root.addView(caption);
+        Spinner spinner=new Spinner(this,Spinner.MODE_DROPDOWN);
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,items);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);spinner.setSelection(choice);spinner.setContentDescription(title);
+        root.addView(spinner,new LinearLayout.LayoutParams(-1,dp(48)));
+        return spinner;
+    }
     private void settings(){
-        String[] themes={"Zümrüt","Gece mavisi","Bordo"};
-        String[] opts={"Masa rengi     •     "+themes[t.theme],"Oyun hızı     •     "+(t.fast?"Hızlı":"Normal"),
-          "Dokunma sesi     •     "+(sound?"Açık":"Kapalı"),"Dağıtım sayısı     •     "+t.rounds+(game!=null?"  (maç sürüyor)":""),"Oyun kuralları"};
-        AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Masa ayarları").setItems(opts,null)
-            .setPositiveButton("Tamam",null).create();
-        paused=true;stopClock();dlg.setOnDismissListener(d->{paused=false;refresh();});dlg.show();
-        dlg.getListView().setOnItemClickListener((parent,v,i,id)->{
-            if(i==0){t.theme=(t.theme+1)%3;opts[0]="Masa rengi     •     "+themes[t.theme];}
-            if(i==1){t.fast=!t.fast;opts[1]="Oyun hızı     •     "+(t.fast?"Hızlı":"Normal");}
-            if(i==2){sound=!sound;opts[2]="Dokunma sesi     •     "+(sound?"Açık":"Kapalı");}
-            if(i==3&&game==null){t.rounds=t.rounds==4?8:t.rounds==8?12:4;opts[3]="Dağıtım sayısı     •     "+t.rounds;}
-            if(i==4){dlg.dismiss();board.post(this::rules);return;}
-            prefs.edit().putInt("felt",t.theme).putBoolean("fast",t.fast).putBoolean("sound",sound).putInt("rounds",t.rounds).apply();
-            ((BaseAdapter)parent.getAdapter()).notifyDataSetChanged();board.invalidate();
-        });
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(22),dp(4),dp(22),dp(8));scroll.addView(root);
+        Spinner level=option(root,"Bot zorluğu",LEVELS,t.difficulty);
+        Spinner direction=option(root,game==null?"Oyun yönü":"Oyun yönü • Sonraki maçta geçerli",
+            new String[]{"Soldan sağa  ·  Sen → Sağ","Sağdan sola  ·  Sen → Sol"},t.direction<0?0:1);
+        Spinner theme=option(root,"Masa rengi",new String[]{"Zümrüt","Gece mavisi","Bordo"},t.theme);
+        Spinner speed=option(root,"Oyun hızı",new String[]{"Normal","Hızlı"},t.fast?1:0);
+        Spinner rounds=option(root,game==null?"Dağıtım sayısı":"Dağıtım sayısı • Sonraki maçta geçerli",
+            new String[]{"4","8","12"},prefs.getInt("rounds",4)/4-1);
+        Spinner audio=option(root,"Dokunma sesi",new String[]{"Kapalı","Açık"},sound?1:0);
+        popup(new AlertDialog.Builder(this).setTitle("Masa ayarları").setView(scroll)
+            .setNeutralButton("Kurallar",(d,i)->board.post(this::rules))
+            .setNegativeButton("İptal",null).setPositiveButton("Uygula",(d,i)->{
+                t.difficulty=level.getSelectedItemPosition();
+                t.direction=direction.getSelectedItemPosition()==0?-1:1;
+                t.theme=theme.getSelectedItemPosition();
+                t.fast=speed.getSelectedItemPosition()==1;
+                sound=audio.getSelectedItemPosition()==1;
+                int count=(rounds.getSelectedItemPosition()+1)*4;
+                if(game==null)t.rounds=count;else game.difficulty=t.difficulty;
+                prefs.edit().putInt("difficulty",t.difficulty).putInt("direction",t.direction)
+                    .putInt("felt",t.theme).putBoolean("fast",t.fast).putBoolean("sound",sound)
+                    .putInt("rounds",count).apply();
+            }));
     }
     private void rules(){
         message("Masa kuralları","Kartları parmağınla gezip seçtiğin kartın üzerinde bırak. Vazgeçmek için elinin üstüne doğru masaya kaydır.\n\nEşli İhaleli ve Gömmeli 8, İhaleli 5 ile açılır. Herkes pas geçerse ilk oyuncu taban sayıyı alır. Eşli’de Can ortağın. Gömmeli’de ihaleyi alan 4 kapalı kartı alır, 4 kart gömer ve kozu seçer. Koz Maça’da herkes hedefini belirler.\n\nİlk renge uy. Yoksa koz at. Mümkünse yerdeki en güçlü kartı geç. Koz kırılmadan yalnızca elinde başka renk kalmadıysa kozla başlayabilirsin.\n\nHedefini tutturursan aldığın el kadar puan kazanırsın. Aksi halde hedefin kadar kaybedersin. İhaleyi alamayanların hedefi 1 eldir. Eşli’de takımın aldığı eller toplanır.");
@@ -97,7 +127,7 @@ public class MainActivity extends Activity {
         if(code==INFO){rules();return;}
         if(code==SETTINGS){settings();return;}
         if(code==MENU){onBackPressed();return;}
-        if(code>=200&&code<=203){game=new Game(code-200);refresh();return;}
+        if(code>=200&&code<=203){game=newMatch(code-200);refresh();return;}
         Game g=game;
         if(g==null)return;
         if(code==LAST){
@@ -113,7 +143,7 @@ public class MainActivity extends Activity {
             for(int i=0;i<g.total.length;i++)s+=(g.mode==0?(i==0?"Sen + Can":"Ece + Ada"):NAMES[i])+"     "+g.total[i]+" puan\n";
             message("Puanlar  •  "+LABEL[g.mode],s);return;
         }
-        if(code==NEXT&&g.phase==DONE){if(g.round>=t.rounds)game=new Game(g.mode);else g.deal();}
+        if(code==NEXT&&g.phase==DONE){if(g.round>=t.rounds)game=newMatch(g.mode);else g.deal();}
         else if(g.turn!=0)return;
         else if(code>=320&&g.phase==TRUMP)g.choose(code-320);
         else if(code>=300&&g.phase==BID)g.call(code-300);
@@ -152,7 +182,7 @@ public class MainActivity extends Activity {
         }
         public void pop(){canvas.restore();}
         @Override protected void onDraw(Canvas c){
-            canvas=c;c.save();c.scale(getWidth()/1000f,getHeight()/500f);
+            canvas=c;c.save();c.scale(getWidth()/500f,getHeight()/1000f);
             long now=SystemClock.uptimeMillis();
             float f=Math.min(1,(now-dealt)/210f);
             t.flight=1-(1-f)*(1-f);
@@ -161,7 +191,7 @@ public class MainActivity extends Activity {
             if(f<1||collect!=0)postInvalidateOnAnimation();
         }
         @Override public boolean onTouchEvent(MotionEvent e){
-            float x=e.getX()*1000/getWidth(),y=e.getY()*500/getHeight();
+            float x=e.getX()*500/getWidth(),y=e.getY()*1000/getHeight();
             int code=t.hit(x,y);
             switch(e.getActionMasked()){
                 case MotionEvent.ACTION_DOWN:down=code;
@@ -178,3 +208,4 @@ public class MainActivity extends Activity {
         }
     }
 }
+

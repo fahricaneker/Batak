@@ -16,9 +16,10 @@ jobs:
           java-version: '17'
       - name: Test four game modes
         run: |
-          javac -encoding UTF-8 -d /tmp/batak-tests android/tests/*.java android/app/src/main/java/com/fahricaneker/batak/{Game,Table}.java
+          javac -encoding UTF-8 -d /tmp/batak-tests android/tests/*.java android/app/src/main/java/com/fahricaneker/batak/{Game,Table,Bot}.java
           java -ea -cp /tmp/batak-tests com.fahricaneker.batak.GameTest
           java -ea -cp /tmp/batak-tests com.fahricaneker.batak.TableTest
+          java -ea -cp /tmp/batak-tests com.fahricaneker.batak.BotTest
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'

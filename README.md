@@ -4,7 +4,9 @@ Tek cihazda botlarla Türkçe kart oyunu. Eşli İhaleli, İhaleli, Koz Maça ve
 
 ## Android
 
-0.2 sürümünde yatay masa, sürükleyerek kart seçimi, son el görünümü ve masa ayarları bulunur. Maça başlamadan önce 4, 8 veya 12 dağıtım seçebilirsiniz.
+0.3 sürümünde dikey masa, sürükleyerek kart seçimi, son el görünümü ve masa ayarları bulunur. Maça başlamadan önce 4, 8 veya 12 dağıtım seçebilirsiniz.
+
+Varsayılan sıra soldaki oyuncu, sen, sağdaki oyuncu ve karşıdaki oyuncu şeklindedir. Yön ve dağıtım sayısı yeni maçta uygulanır. Bot zorluğu maç içinde de değiştirilebilir. Zor ve Çok zor seviyelerinde botlar kendi ellerini, açık kartları ve önceki hamlelerden çıkardıkları bilgileri kullanarak olası dağılımları değerlendirir. Gömmeli’de sadece ihaleyi alan bot kendi gömdüğü kartları bilir.
 
 Ana uygulama Java ile yazıldı. Android 7 ve üstünde çalışmak üzere yapılandırıldı. Paket adı `com.fahricaneker.batak`. Oyun yerel çalışır ve ağ izni istemez. Ekran döndürülürse maçın durumu korunur. Uygulamayı kapatmak maçı sonlandırabilir.
 
