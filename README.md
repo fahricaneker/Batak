@@ -2,7 +2,17 @@
 
 Tek cihazda botlarla Türkçe kart oyunu. Eşli İhaleli, İhaleli, Koz Maça ve Gömmeli oynanabilir. Maç dört dağıtımdır. Kural varyantları oyun menüsünde açıklanır. Sayfa yenilenince maç sıfırlanır.
 
-## Yerel kullanım
+## Android
+
+Ana uygulama Java ile yazıldı. Android 7 ve üstünde çalışmak üzere yapılandırıldı. Paket adı `com.fahricaneker.batak`. Oyun yerel çalışır ve ağ izni istemez. Ekran döndürülürse maçın durumu korunur. Uygulamayı kapatmak maçı sonlandırabilir.
+
+Android Studio ile `android` klasörünü açın. JDK 17, Android SDK 35 ve Gradle 8.9 ile proje kökünde derleme komutu aşağıdadır.
+
+    gradle -p android :app:assembleDebug
+
+GitHub Actions içindeki **Android APK** iş akışı Java testlerini çalıştırır ve başarılı derlemeyi Batak-Android adıyla saklar. Deneme APK’ları farklı imzalarla oluşturulabilir. Google Play sürümü için ayrı ve kalıcı bir yayın anahtarı gerekir.
+
+## İlk web prototipi
 
 public/index.html dosyasını tarayıcıda açın. Node.js 22 veya 24 ile test ve Firebase Hosting emülatörü için aşağıdaki komutları proje klasöründe çalıştırın.
 
