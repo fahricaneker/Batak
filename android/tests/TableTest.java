@@ -94,6 +94,36 @@ public class TableTest implements Table.Art {
                 t.draw(g,art);check(t,Table.NEXT);
             }
         }
-        System.out.println("Table interaction checks passed");
+        for(int m=0;m<4;m++)for(int rounds:new int[]{4,8,12}){
+            Game g=new Game(m);
+            t.rounds=rounds;
+            int[] totals=new int[g.total.length];
+            for(int k=0;k<rounds;k++){
+                if(k>0)g.deal();
+                assert g.history.size()==k;
+                t.draw(g,art);check(t,Table.SCORE);
+                while(g.phase!=DONE){
+                    g.step();
+                    if(g.phase==TRICK){
+                        for(boolean fast:new boolean[]{false,true})for(float ms:new float[]{0,110,230,340,520}){
+                            t.fast=fast;t.playAge=ms;t.flight=Table.travel(ms,fast);
+                            assert t.flight>=0&&t.flight<=1;
+                            t.draw(g,art);
+                        }
+                    }
+                }
+                assert g.history.size()==k+1;
+                for(int p=0;p<totals.length;p++){
+                    assert g.history.get(k)[p]==g.score(p);
+                    totals[p]+=g.score(p);
+                    assert totals[p]==g.total[p];
+                }
+                t.draw(g,art);check(t,Table.SCORE);
+                t.showScores=true;t.draw(g,art);check(t,Table.CLOSE_SCORES);
+                assert t.hits.size()==1;
+                t.showScores=false;
+            }
+        }
+        System.out.println("Table interaction and score checks passed");
     }
 }

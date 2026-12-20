@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
         if(!running||paused||game==null||game.phase==DONE)return;
         if(game.phase==TRICK){
             if((game.turn==0||game.mode==0&&game.turn==2)&&SystemClock.uptimeMillis()-dealt<150)
-                clock.postDelayed(()->playClip(3),245);
+                clock.postDelayed(()->playClip(3),t.fast?235:315);
             clock.postDelayed(step,t.fast?830:1380);
         }
         else if(!game.humanTurn())clock.postDelayed(step,Math.max(t.fast?395:780,t.effects?shuffle+835-SystemClock.uptimeMillis():0));
@@ -105,6 +105,7 @@ public class MainActivity extends Activity {
         popup(new AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("Tamam",null));
     }
     @Override public void onBackPressed(){
+        if(t.showScores){closeScores();return;}
         if(t.panel!=null){settingAction(t.expanded>=0?COLLAPSE:CANCEL);return;}
         if(game==null){super.onBackPressed();return;}
         if(game.phase==DONE&&game.round==t.rounds){game=null;refresh();return;}
@@ -146,7 +147,11 @@ public class MainActivity extends Activity {
     private void rules(){
         message("Masa kuralları","Kartları parmağınla gezip seçtiğin kartın üzerinde bırak. Vazgeçmek için elinin üstüne doğru masaya kaydır.\n\nEşli İhaleli ve Gömmeli 8, İhaleli 5 ile açılır. Herkes pas geçerse ilk oyuncu taban sayıyı alır. Eşli’de Can ortağın. Koz seçilince ihaleyi alanın ortağının eli herkese açılır. Açık kartlara dokunarak büyütebilirsin. İhaleyi kazanan iki eli de sırası geldiğinde oynar. İhaleyi sen aldıysan Can’ın sırası geldiğinde onun kartları alta, senin kartların üste geçer. Can ihaleyi alırsa senin kartlarını o oynar. Gömmeli’de ihaleyi alan 4 kapalı kartı alır, 4 kart gömer ve kozu seçer. Koz Maça’da herkes hedefini belirler.\n\nİlk renge uy. Yoksa koz at. Mümkünse yerdeki en güçlü kartı geç. Koz kırılmadan yalnızca elinde başka renk kalmadıysa kozla başlayabilirsin.\n\nHedefini tutturursan aldığın el kadar puan kazanırsın. Aksi halde hedefin kadar kaybedersin. İhaleyi alamayanların hedefi 1 eldir. Eşli’de takımın aldığı eller toplanır.");
     }
+    private void closeScores(){
+        t.showScores=false;paused=false;playClip(0);refresh();
+    }
     private void act(int code,float x,float y){
+        if(t.showScores){if(code==CLOSE_SCORES)closeScores();return;}
         if(t.panel!=null){settingAction(code);return;}
         if(code<0||paused)return;
         if(code>=100)playClip(0);
@@ -170,18 +175,8 @@ public class MainActivity extends Activity {
             popup(new AlertDialog.Builder(this).setTitle(g.partnerTurn()?"Senin elin":NAMES[player]+" • Açık el").setView(list)
                 .setPositiveButton("Masaya dön",null));return;
         }
-        if(code==LAST){
-            if(g.last.isEmpty()){message("Son el","Henüz tamamlanan el yok.");return;}
-            String s="";
-            for(int i=0;i<g.last.size();i++){
-                int c=g.last.get(i);s+=NAMES[g.lastSeats.get(i)]+"     "+RANKS[c%13]+SUITS[c/13]+(g.lastSeats.get(i)==g.lastWinner?"     ★":"")+"\n";
-            }
-            message("Son el",s);return;
-        }
         if(code==SCORE){
-            String s="";
-            for(int i=0;i<g.total.length;i++)s+=(g.mode==0?(i==0?"Sen + Can":"Ece + Ada"):NAMES[i])+"     "+g.total[i]+" puan\n";
-            message("Puanlar  •  "+LABEL[g.mode],s);return;
+            stopClock();paused=true;t.showScores=true;board.invalidate();return;
         }
         if(code==NEXT&&g.phase==DONE){if(g.round>=t.rounds)game=newMatch(g.mode);else g.deal();beginDeal();}
         else if(!g.humanTurn())return;
@@ -253,8 +248,7 @@ public class MainActivity extends Activity {
             long now=SystemClock.uptimeMillis();
             t.age=t.effects?now-change:5000;t.dealAge=t.effects?now-shuffle:5000;
             t.playAge=t.effects?now-dealt:5000;t.resultAge=t.effects?now-result:5000;
-            float f=Math.min(1,t.playAge/245f);
-            t.flight=1-(1-f)*(1-f);
+            t.flight=Table.travel(t.playAge,t.fast);
             t.arrive=collect==0||!t.effects?1:Math.max(.04f,1-(now-collect)/285f);
             t.draw(game,this);c.restore();
             if(running&&!paused&&t.effects&&(t.age<(game==null?1850:1100)||collect!=0||t.resultAge<2600))

@@ -14,6 +14,7 @@ final class Game implements Serializable {
     int mode,n,size,first,turn,owner,trump,bid,round;
     boolean broken;
     int[] calls,taken,total;
+    final ArrayList<int[]> history=new ArrayList<>();
     ArrayList<Integer> last=new ArrayList<>(), lastSeats=new ArrayList<>();
     int lastWinner;
     ArrayList<ArrayList<Integer>> hands=new ArrayList<>();
@@ -147,7 +148,11 @@ final class Game implements Serializable {
                 play(Bot.pick(this));break;
             case TRICK:
                 table.clear();seats.clear();phase=h.isEmpty()?Phase.DONE:Phase.PLAY;
-                if(phase==Phase.DONE)for(int i=0;i<total.length;i++)total[i]+=score(i);
+                if(phase==Phase.DONE){
+                    int[] row=new int[total.length];
+                    for(int i=0;i<total.length;i++){row[i]=score(i);total[i]+=row[i];}
+                    history.add(row);
+                }
                 break;
             default:throw new IllegalStateException();
         }
