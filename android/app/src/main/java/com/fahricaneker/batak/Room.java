@@ -87,15 +87,27 @@ final class Room implements Closeable {
             }
         },1450,TimeUnit.MILLISECONDS);
     }
+    interface Network { void publish(String[] recipients,byte[][] packets); }
+    Network network;
+    synchronized void startInternet(String[] ids,String[] labels,Network transport){
+        if(closed||game!=null||ids.length!=4||new HashSet<>(Arrays.asList(ids)).size()!=4)throw new IllegalStateException();
+        System.arraycopy(ids,0,users,0,4);System.arraycopy(labels,0,names,0,4);
+        count=4;network=transport;
+        game=new Game(0);game.rng=RNG;game.round=0;game.deal();broadcast("");
+    }
     synchronized void broadcast(String chat){
         if(closed)return;
         try{
+            byte[][] packets=new byte[4][];
             for(int p=0;p<count;p++){
-                DataOutputStream out=streams[p];
+                ByteArrayOutputStream bytes=network==null?null:new ByteArrayOutputStream();
+                DataOutputStream out=bytes==null?streams[p]:new DataOutputStream(bytes);
                 out.writeUTF(code);out.writeByte(count);out.writeUTF(chat);out.writeInt(version);
                 if(game!=null)write(out,p);
                 out.flush();
+                if(bytes!=null)packets[p]=bytes.toByteArray();
             }
+            if(network!=null)network.publish(users.clone(),packets);
         }catch(IOException e){close();}
     }
     static void list(DataOutputStream out,List<Integer> v,int shift)throws IOException{
@@ -129,7 +141,7 @@ final class Room implements Closeable {
     static final class ViewState {
         Game g;String id,msg;int count,seq;String[] names=new String[4];
         ViewState(DataInputStream in)throws IOException{
-            id=clean(in.readUTF(),6);count=number(in,1,4);msg=clean(in.readUTF(),34);seq=in.readInt();
+            id=clean(in.readUTF(),8);count=number(in,1,4);msg=clean(in.readUTF(),34);seq=in.readInt();
             if(count<4)return;
             g=new Game(0);
             g.phase=Game.Phase.values()[number(in,0,5)];
@@ -146,6 +158,8 @@ final class Room implements Closeable {
                 if(g.last.size()!=4||g.lastSeats.size()!=4)throw new IOException();
                 g.tricks.add(new Game.Trick(g));
             }
+            if(g.phase==BURY||g.phase==BID&&g.bid>=13||g.phase!=BID&&g.owner<0||
+               (g.phase==PLAY||g.phase==TRICK||g.phase==DONE)&&g.trump<0)throw new IOException();
             if(g.phase==DONE){g.total=new int[]{g.score(0),g.score(1)};g.history.add(g.total.clone());}
         }
     }

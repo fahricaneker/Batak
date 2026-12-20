@@ -6,8 +6,8 @@ android {
         applicationId 'com.fahricaneker.batak'
         minSdk 24
         targetSdk 36
-        versionCode 10
-        versionName '0.10'
+        versionCode 11
+        versionName '0.11'
     }
 }
 
@@ -29,6 +29,7 @@ if (project.hasProperty("connected")) {
     }
     dependencies {
         implementation 'com.google.firebase:firebase-auth:23.2.1'
+        implementation 'com.google.firebase:firebase-database:21.0.0'
         implementation 'androidx.credentials:credentials:1.3.0'
         implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
         implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'

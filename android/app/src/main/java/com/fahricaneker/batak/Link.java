@@ -7,7 +7,7 @@ import java.util.concurrent.*;
 import javax.net.ssl.*;
 import static com.fahricaneker.batak.Table.*;
 
-final class Link implements Closeable {
+class Link implements Closeable {
     final MainActivity app;
     volatile Room host;
     volatile Socket socket;

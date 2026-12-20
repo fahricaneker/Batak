@@ -17,6 +17,7 @@ import static com.fahricaneker.batak.Table.*;
 
 public final class PlayServices extends Services {
     FirebaseAuth auth;
+    Social social;
     BillingClient billing;
     boolean premium,loading;
     String domain,webClient;
@@ -41,7 +42,7 @@ public final class PlayServices extends Services {
         a.t.connected=!domain.isEmpty();
         if(FirebaseApp.getApps(a).isEmpty())FirebaseApp.initializeApp(a,new FirebaseOptions.Builder()
             .setApiKey(key).setProjectId(project).setApplicationId(appId).build());
-        auth=FirebaseAuth.getInstance();account();
+        auth=FirebaseAuth.getInstance();social=new Social(a,auth,project);account();
         billing=BillingClient.newBuilder(a).setListener((r,items)->{
             if(items!=null)for(Purchase p:items)verify(p);
         }).enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
@@ -54,7 +55,7 @@ public final class PlayServices extends Services {
     void account(){
         FirebaseUser u=auth.getCurrentUser();
         app.t.account=u==null?"":"Google hesabı bağlı";
-        app.message("");
+        app.message("");social.account();
     }
     void login(){
         if(auth.getCurrentUser()!=null){auth.signOut();premium=false;account();return;}
@@ -80,7 +81,11 @@ public final class PlayServices extends Services {
         u.getIdToken(false).addOnSuccessListener(t->callback.use(t.getToken()))
             .addOnFailureListener(e->app.message("Oturumu yenile."));
     }
-    @Override void connect(int type,String value){token(id->app.startLink(type,value,id,domain));}
+    @Override void renamed(){if(social!=null)social.rename();}
+    @Override void connect(int type,String value){
+        if(social!=null&&type!=RANK)social.action(type,value);
+        else token(id->app.startLink(type,value,id,domain));
+    }
     @Override void action(int code){
         if(code==AD){reward();return;}
         if(auth==null){super.action(code);return;}
@@ -158,5 +163,5 @@ public final class PlayServices extends Services {
             }catch(Exception e){app.runOnUiThread(()->app.message("Satın alma doğrulaması bekliyor."));}
         }).start());
     }
-    @Override void close(){if(billing!=null)billing.endConnection();}
+    @Override void close(){if(social!=null)social.hide();if(billing!=null)billing.endConnection();}
 }

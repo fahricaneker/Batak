@@ -42,14 +42,14 @@ public class MainActivity extends Activity {
     }
     private void menu(){
         if(link!=null){link.close();link=null;}
-        t.online=false;t.names=Game.NAMES;t.chat="";t.reaction="";
+        t.cloudRoom=false;t.inviteReady=false;t.online=false;t.names=Game.NAMES;t.chat="";t.reaction="";
         game=null;t.sheet=0;t.panel=null;t.showScores=t.showHand=false;paused=false;
         t.fast=prefs.getBoolean("fast",false);t.difficulty=prefs.getInt("difficulty",1);
         persist();refresh();
     }
     private void react(String s){t.reaction=s;reacted=SystemClock.uptimeMillis();board.invalidate();}
     void message(String text){t.note=text;board.invalidate();}
-    private void prompt(int action,String title,String hint){
+    void prompt(int action,String title,String hint){
         Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         android.widget.LinearLayout pane=new android.widget.LinearLayout(this);
         pane.setOrientation(1);int unit=(int)(16*getResources().getDisplayMetrics().density);
@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
         ok.setOnClickListener(v->{
             String s=Room.clean(edit.getText().toString(),action==RENAME?10:action==CHAT?22:32);if(s.isEmpty())return;
             d.dismiss();
-            if(action==RENAME){t.club.name=s;persist();board.invalidate();}
+            if(action==RENAME){t.club.name=s;services.renamed();persist();board.invalidate();}
             else if(action==CHAT){if(link!=null)link.send(-1,s);closeOverlay();}
             else connect(action,s);
         });
@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
         if(source!=link)return;
         if(v.g==null){t.roomInfo=ip+"   #"+v.id;t.chat=v.count+" / 4 oyuncu";board.invalidate();return;}
         if(!v.msg.isEmpty()){t.chat=v.msg;react(v.msg);}
-        if(source.version==v.seq)return;
+        if(source.version>=v.seq)return;
         t.hover=down=-1;
         source.version=v.seq;
         if(!t.online){t.sheet=0;paused=false;t.online=true;t.rounds=1;beginDeal();t.chat="";}
@@ -131,7 +131,14 @@ public class MainActivity extends Activity {
         }
         if(code==RENAME){prompt(code,"Oyuncu adı","En fazla 10 karakter");return;}
         if(code==JOIN){prompt(code,"Wi-Fi adresi ve kod","192.168.1.5 #123456");return;}
-        if(code==INVITE){prompt(code,"Davet kodu","6 haneli kod");return;}
+        if(code==INVITE){prompt(code,"Oda kodu","8 haneli kod");return;}
+        if(code==ADD_FRIEND){prompt(code,"Oyuncu kodu","10 haneli kod");return;}
+        if(code==COPY_ID){
+            String copy=t.sheet==ROOM?t.roomInfo:t.playerId;
+            ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("Batak",copy));
+            message("Kod kopyalandı.");return;
+        }
+        if(code==PUBLIC||code==LOBBY||code==FRIENDS||code==ASK){connect(code,"");return;}
         if(code==CHAT){prompt(code,"Masaya mesaj","En fazla 22 karakter");return;}
         if(code==HOST||code==RANDOM||code==RANK||code==PRIVATE){connect(code,"");return;}
         if(code==GOOGLE||code==AD||code==BUYVIP||code==PACK){services.action(code);return;}
@@ -250,7 +257,7 @@ public class MainActivity extends Activity {
         t.originX=x;t.originY=y;dealt=SystemClock.uptimeMillis();
         playClip(2);
     }
-    private void showSheet(int sheet){
+    void showSheet(int sheet){
         stopClock();paused=true;opened=SystemClock.uptimeMillis();t.sheet=sheet;
         t.note="";t.page=sheet==REVIEW?game.tricks.size()-1:0;
         board.invalidate();

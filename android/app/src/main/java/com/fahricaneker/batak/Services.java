@@ -9,5 +9,6 @@ class Services {
     Services(MainActivity a){app=a;}
     void action(int code){app.message(code==Table.GOOGLE?"Google girişi henüz bağlı değil.":code==Table.AD?"Reklam servisi henüz bağlı değil.":"Play mağazası henüz bağlı değil.");}
     void connect(int type,String value){app.message("İnternet sunucusu henüz bağlı değil.");}
+    void renamed(){}
     void close(){}
 }
