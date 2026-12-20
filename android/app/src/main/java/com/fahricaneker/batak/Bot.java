@@ -44,7 +44,7 @@ final class Bot {
         return new Bot(g).search(moves,low);
     }
 
-    // Public information only. Opponents' hand sizes are visible, their cards are not.
+    // Public information only. Only the exposed partner and the acting bot have known hands.
     final Game g;
     final int me,n,trump;
     final long[] deal=new long[5],sim=new long[4];
@@ -54,11 +54,13 @@ final class Bot {
         g=game;me=g.turn;n=g.n;trump=g.trump;
         deal[me]=mask(g.hands.get(me));
         long known=g.seen|deal[me];
+        int open=g.openSeat();
+        if(open>=0){deal[open]=mask(g.hands.get(open));known|=deal[open];}
         if(g.mode==3&&me==g.owner)known|=mask(g.kitty);
         for(int c=0;c<52;c++)if((known&bit(c))==0)pool[length++]=c;
     }
     boolean sample(){
-        for(int p=0;p<n;p++)if(p!=me){deal[p]=0;remaining[p]=g.hands.get(p).size();}
+        for(int p=0;p<n;p++)if(p!=me&&p!=g.openSeat()){deal[p]=0;remaining[p]=g.hands.get(p).size();}
         remaining[4]=g.mode==3&&me!=g.owner?4:0;
         deal[4]=0;
         for(int i=length-1;i>0;i--){

@@ -69,6 +69,9 @@ final class Game implements Serializable {
         if(phase!=Phase.TRUMP||s<0||s>3)throw new IllegalArgumentException();
         trump=s;phase=Phase.PLAY;
     }
+    int openSeat(){
+        return mode==0&&owner>=0&&(phase==Phase.PLAY||phase==Phase.TRICK)?(owner+2)%4:-1;
+    }
     int power(int c){return c%13+(c/13==trump?30:c/13==table.get(0)/13?15:0);}
     int winner(){
         int w=0;

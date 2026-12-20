@@ -19,6 +19,28 @@ public class TableTest implements Table.Art {
     public static void main(String[] args){
         Table t=new Table();
         TableTest art=new TableTest();
+        for(int dir:new int[]{-1,1})for(int bidder=0;bidder<4;bidder++){
+            Game game=new Game(0);game.direction=dir;
+            while(game.turn!=bidder)game.call(0);
+            game.call(13);
+            assert game.openSeat()==-1;
+            game.choose(1);
+            int exposed=(bidder+2)%4;
+            while(game.phase!=DONE){
+                assert game.openSeat()==exposed;
+                t.draw(game,art);check(t,Table.OPEN_HAND);
+                int before=game.hands.get(exposed).size();
+                if(game.phase==PLAY){
+                    Bot bot=new Bot(game);
+                    assert bot.sample();
+                    assert bot.deal[exposed]==Bot.mask(game.hands.get(exposed));
+                    if(game.turn==exposed)before--;
+                }
+                game.step();
+                assert before==game.hands.get(exposed).size();
+            }
+            assert game.openSeat()==-1;
+        }
         for(int m=0;m<4;m++){
             t.draw(null,art);check(t,200+m);
             for(int k=0;k<15;k++){
@@ -35,6 +57,7 @@ public class TableTest implements Table.Art {
                 }
                 while(g.phase!=DONE){
                     t.draw(g,art);
+                    if(m!=0)assert g.openSeat()==-1;
                     if(g.phase==PLAY&&g.turn==0)for(int c:g.legal())check(t,c);
                     if(g.phase==TRICK)assert g.last.size()==g.n&&g.lastWinner==g.turn;
                     g.step();

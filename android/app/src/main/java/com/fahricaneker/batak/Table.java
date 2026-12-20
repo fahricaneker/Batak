@@ -10,11 +10,14 @@ final class Table {
         void text(String s,float x,float y,float size,int color,boolean serif);
         void push(float x,float y,float angle,float scale);
         void pop();
+        default void photo(int index,float x,float y,float size){}
+        default void light(float x,float y,float r,int color){}
+        default void rim(float x,float y,float w,float h,float r,int color,float weight){}
     }
-    static final int CREAM=0xfffff5dc,GOLD=0xffffd58c,DARK=0xff10212a,RED=0xffbe2237,
-        LIGHT=0xfffaf9f2,INK=0xff142235,PALE=0xffbadbd3;
-    static final int[][] COLORS={{0xff197958,0xff06392f},{0xff27618b,0xff0c294d},{0xff923c52,0xff3c192f}};
-    static final int MENU=100,INFO=101,SETTINGS=102,SCORE=103,NEXT=104,BURY_NOW=105,LAST=106;
+    static final int CREAM=0xfffff5dc,GOLD=0xffffda8b,DARK=0xff0b1c2c,RED=0xffcf173d,
+        LIGHT=0xfffaf9f2,INK=0xff142033,PALE=0xffbadbd3;
+    static final int[][] COLORS={{0xff159775,0xff033633},{0xff266ba6,0xff071e4b},{0xffab4262,0xff42142c}};
+    static final int MENU=100,INFO=101,SETTINGS=102,SCORE=103,NEXT=104,BURY_NOW=105,LAST=106,OPEN_HAND=107;
     static final String[] LABEL={"Eşli İhaleli","İhaleli","Koz Maça","Gömmeli"};
     static final String[] DESC={"4 kişi   •   İkişerli takımlar","4 kişi   •   5’ten açılır","4 kişi   •   Sabit koz","3 kişi   •   4 kapalı kart"};
     static final class Hit {
@@ -40,64 +43,96 @@ final class Table {
     void box(float x,float y,float w,float h,float r,int c){a.rect(x,y,w,h,r,c,c);}
     void txt(String s,float x,float y,float size,int color){a.text(s,x,y,size,color,false);}
     void title(String s,float x,float y,float size,int color){a.text(s,x,y,size,color,true);}
+    float age=5000,dealAge=5000,playAge=5000,resultAge=5000;
+    boolean effects=true;
+    int difficulty=1,direction=-1;
+    static float clamp(float x){return Math.min(1,Math.max(0,x));}
+    static float ease(float x){float t=1-clamp(x);return 1-t*t*t;}
+    static int fade(int c,float f){return (c&0xffffff)|((int)(clamp(f)*255)<<24);}
+    void star(float x,float y,float k){
+        a.light(x,y,k*2,0x99ffcc52);
+        a.oval(x,y,k*2,k*.21f,0xffffefaf);a.oval(x,y,k*.21f,k*2,0xfffffada);
+    }
+    void accent(float x,float y,float w){
+        box(x-w*.29f,y,w*.42f,1,1,0x99e8b56b);box(x+w*.29f,y,w*.42f,1,1,0x99e8b56b);
+        txt("♦",x,y,18,GOLD);
+    }
     void button(float x,float y,float w,float h,String s,int code,boolean accent){
-        box(x,y+3,w,h,12,0x58000000);
-        box(x,y,w,h,12,accent?0xff985423:0x907bb6a2);
-        a.rect(x,y-1,w-2,h-3,11,accent?0xffffe4a2:0xff203c43,accent?0xffe5a449:0xff0b2229);
-        txt(s,x,y-1,18,accent?0xff44260e:CREAM);
+        float r=Math.min(h*.47f,20);
+        box(x,y+4,w,h,r,0x65020c16);
+        a.rect(x,y,w,h,r,accent?0xffffedac:0xff284457,accent?0xffe29c35:0xff0b192b);
+        a.rim(x,y,w-2,h-2,r,accent?0xffffe6a0:0x8ebdccca,1.3f);
+        box(x,y-h/2+2,w-2*r,1,1,0x33ffffff);
+        txt(s,x,y-1,code>=300?22:18,accent?0xff432709:CREAM);
         hits.add(new Hit(x,y,w,h,0,code));
     }
-    int difficulty=1,direction=-1;
     void felt(){
-        int[] colors=COLORS[theme];
-        a.rect(250,500,500,1000,0,0xff241410,0xff392013);
-        box(250,500,492,991,48,0xff8a5431);
-        box(250,500,482,983,44,0xffdbaf6d);
-        box(250,500,479,980,42,0xff251917);
-        a.rect(250,500,470,972,38,colors[0],colors[1]);
-        for(int j=0;j<35;j++)for(int i=0;i<16;i++)
-            a.oval(36+27*i+(j%2)*13,38+27*j,2,2,0x19ffffff);
-    }
-    void portrait(int p,float x,float y,float scale){
-        a.push(x,y,0,scale);
-        int hair=new int[]{0xff3c2523,0xff612d1c,0xff272130,0xffd58540}[p];
-        int skin=p==2?0xffcf885e:0xffffc795;
-        a.oval(0,0,64,64,GOLD);
-        a.oval(0,0,60,60,new int[]{0xff478e97,0xffd68265,0xff5979a3,0xff9d728f}[p]);
-        a.oval(0,p%2==1?-1:-7,40,p%2==1?48:36,hair);
-        a.oval(0,19,39,18,p%2==1?0xff502d4b:0xff17384a);
-        box(0,13,12,11,4,skin);
-        a.oval(0,-1,31,35,skin);
-        a.oval(-5,-15,29,12,hair);
-        a.oval(10,-13,13,12,hair);
-        for(int i:new int[]{-1,1}){
-            a.oval(i*6,-1,3,4,INK);a.oval(i*6,-6,7,2,hair);
+        int[] c=COLORS[theme];
+        a.rect(250,500,500,1000,0,0xff091627,0xff06101d);
+        if(g==null||g.phase==DONE){
+            a.light(250,220,435,c[0]);
+            a.light(485,770,350,0x4a22627f);
+            for(int i=0;i<42;i++){
+                float x=(i*197)%500,y=(i*i*79+11)%960;
+                a.oval(x,y,3,3,0x3becc879);
+            }
+            return;
         }
-        a.oval(0,7,10,4,0xff984333);a.oval(0,6,8,2,LIGHT);
-        if(p==2){a.oval(-4,5,10,4,hair);a.oval(4,5,10,4,hair);}
-        a.pop();
+        a.rect(250,389,526,570,162,0xff704425,0xff3d2115);
+        a.rim(250,389,519,562,160,0xffe7ae5b,2);
+        a.rim(250,389,512,555,157,0xffad713c,3);
+        a.rect(250,389,498,541,151,0xff000f1c,c[1]);
+        a.rim(250,389,498,541,151,0xffecbf77,2);
+        a.rect(250,390,480,521,145,c[1],c[1]);
+        a.light(250,389,242,c[0]);
+        a.rim(250,390,449,488,135,0x4bc8c687,1.4f);
+        a.rim(250,390,439,478,130,0x20f1e2a1,1);
+        for(int i=0;i<28;i++)for(int j=0;j<22;j++){
+            float x=41+i*15+(j%2)*7,y=176+j*20;
+            if(Math.abs(x-250)<136||Math.abs(y-390)<150)a.oval(x,y,2,2,0x0effffff);
+        }
+        a.light(250,830,265,0x4b164d61);
+    }
+    void portrait(int p,float x,float y,float d,boolean active){
+        if(active)a.light(x,y,d*.92f,0xcaffb947);
+        a.oval(x,y+3,d+10,d+10,0x88020914);
+        a.oval(x,y,d+9,d+9,active?GOLD:0xff9caea9);
+        a.oval(x,y,d+5,d+5,0xff0a1421);
+        a.photo(p,x,y,d);
+        if(active){
+            float t=effects?clamp(age/1050):0;
+            a.rim(x,y,d+11+22*t,d+11+22*t,100,fade(GOLD,.8f*(1-t)),2);
+            star(x+d*.35f,y-d*.35f,8);
+        }
     }
     void card(int id,float x,float y,float angle,float scale,boolean bright,boolean chosen){
         a.push(x,y,angle,scale);
-        box(1,4,94,132,8,0x4c000000);
+        box(2,6,96,133,10,0x3a000000);
+        box(1,3,94,132,8,0x6c000000);
+        if(chosen)a.light(0,0,100,0xe6ffd456);
         if(chosen)box(0,0,99,137,10,0xffffc354);
         box(0,0,92,130,8,0xff918b7a);
-        a.rect(0,0,90,128,7,0xffffffff,0xffefece2);
+        a.rect(0,0,90,128,7,0xffffffff,0xfff4f2ee);
         int suit=id/13,rank=id%13,col=suit%2==0?INK:RED;
         String s=SUITS[suit];
         for(int i=0;i<2;i++){
             a.push(0,0,i*180,1);
-            txt(RANKS[rank],-30,-48,rank==8?21:25,col);
+            txt(RANKS[rank],-30,-48,rank==8?22:27,col);
             txt(s,-30,-24,25,col);
             a.pop();
         }
-        if(rank==12)txt(s,1,0,53,col);
+        if(rank==12){
+            a.rim(0,0,49,69,25,0xffd6af65,1.4f);
+            txt(s,0,0,49,col);
+            txt("♦",0,-44,13,0xffad7d33);txt("♦",0,44,13,0xffad7d33);
+        }
         else if(rank>=9){
             box(0,0,38,91,3,0xffc19346);
             box(0,0,35,88,2,rank==10?0xff793753:0xff203e68);
             for(int i=0;i<2;i++){
                 a.push(0,0,i*180,1);
-                portrait(rank==10?3:rank==11?2:0,0,-18,.49f);
+                a.oval(0,-18,29,29,0xfff3d99f);
+                a.photo(rank==10?3:rank==11?2:0,0,-18,26);
                 for(int z=-1;z<=1;z++)box(z*7,-35-Math.abs(z)*2,5,8,1,GOLD);
                 box(0,-32,21,4,1,GOLD);
                 a.pop();
@@ -113,7 +148,7 @@ final class Table {
             if(num>=5&&num%2==1)txt(s,0,num==7?-20:0,18,col);
             if(num==8||num==10){txt(s,0,-23,16,col);txt(s,0,23,16,col);}
         }
-        if(!bright)box(0,0,91,129,7,0x640b1620);
+        if(!bright)box(0,0,91,129,7,0x5408152a);
         a.pop();
     }
     void back(float x,float y,float angle,float scale){
@@ -124,35 +159,91 @@ final class Table {
         a.pop();
     }
     void menu(){
-        for(int i=0;i<4;i++)card(new int[]{38,25,51,12}[i],156+i*63,142+Math.abs(i-1.5f)*12,(i-1.5f)*16,1.07f,true,false);
-        title("BATAK",250,287,84,0xff332011);title("BATAK",250,282,84,GOLD);
-        txt("♦     D Ö R T   M A S A     ♦",250,345,17,CREAM);
+        float entrance=ease(age/550);
         for(int i=0;i<4;i++){
-            int y=428+i*107;
-            box(250,y+5,406,91,20,0x55000000);box(250,y,406,91,19,0xffcea363);
-            a.rect(250,y,402,87,17,0xff254547,0xff0d232b);
-            a.oval(98,y,56,56,0xfff4deb2);
-            txt(new String[]{"♣","♦","♠","♥"}[i],98,y,36,i%2==1?RED:DARK);
-            txt(LABEL[i],260,y-13,26,CREAM);txt(DESC[i],260,y+18,16,PALE);
-            txt("›",417,y-2,38,GOLD);hits.add(new Hit(250,y,406,91,0,200+i));
+            float side=i-1.5f;
+            card(new int[]{38,25,51,12}[i],250+side*56*entrance,150+Math.abs(side)*14,side*19*entrance,1.16f,true,false);
         }
-        txt("Botlar   •   "+LEVELS[difficulty]+"     |     "+rounds+" dağıtım",250,839,19,CREAM);
-        button(146,909,186,61,"Kurallar",INFO,false);
-        button(354,909,186,61,"Ayarlar",SETTINGS,true);
+        box(250,267,344,80,36,0xff0c2230);
+        title("BATAK",250,267,82,0xff703a15);
+        title("BATAK",250,263,82,GOLD);
+        star(79,266,10);star(421,266,10);
+        txt("D Ö R T   M A S A",250,331,16,CREAM);
+        box(100,331,96,1,1,0xffb48952);box(400,331,96,1,1,0xffb48952);
+        int[] hi={0xff247c70,0xff693b71,0xff244e91,0xff9f3e46};
+        int[] lo={0xff073e39,0xff351c48,0xff102950,0xff511d33};
+        for(int i=0;i<4;i++){
+            float x=138+i%2*224,y=475+i/2*211;
+            box(x,y+6,206,191,26,0x88010711);
+            a.rect(x,y,206,191,26,hi[i],lo[i]);
+            a.light(x,y-31,88,0x44ffffff);
+            a.rim(x,y,204,189,26,0xffd5ad6c,1.6f);
+            a.rim(x,y,194,179,21,0x44f7db95,1);
+            a.push(x,y-33,-12,.81f);
+            back(-18,0,-7,1.04f);a.pop();
+            card(new int[]{36,50,12,25}[i],x+12,y-34,11,.64f,true,false);
+            txt(LABEL[i],x,y+32,24,LIGHT);
+            txt(new String[]{"Eşli • 4 kişi","Tekli • 4 kişi","Sabit koz • 4 kişi","Tekli • 3 kişi"}[i],x,y+62,16,0xffe0e9f0);
+            hits.add(new Hit(x,y,206,191,0,200+i));
+        }
+        txt(LEVELS[difficulty]+" botlar     •     "+rounds+" dağıtım",250,836,18,PALE);
+        button(138,908,204,64,"Kurallar",INFO,false);
+        button(362,908,204,64,"Ayarlar",SETTINGS,true);
+        if(age<1800&&effects)star(128+241*clamp((age-500)/1100),234,1+11*(float)Math.sin(Math.PI*clamp((age-500)/1100)));
     }
-    float seatX(int p){return p==0||p==2&&g.n==4?250:p==1?72:428;}
-    float seatY(int p){return p==0?819:p==2&&g.n==4?215:369;}
+    float seatX(int p){return p==0||p==2&&g.n==4?250:p==1?61:439;}
+    float seatY(int p){return p==0?800:p==2&&g.n==4?171:382;}
     void seat(int p){
         float x=seatX(p),y=seatY(p);
         boolean on=p==g.turn;
-        if(g.n==4&&p==2){
-            for(int i=0;i<g.hands.get(p).size();i++)back(198+9*i,185,0,.53f);
-        }
-        box(x,y,99,76,20,on?GOLD:0xff75a09a);box(x,y,95,72,18,DARK);
-        portrait(p,x,y-40,.85f);
-        txt(NAMES[p]+(p==2&&g.mode==0?" • Eş":""),x,y+1,17,on?GOLD:LIGHT);
+        portrait(p,x,y-40,73,on);
+        box(x,y+13,104,53,18,0xff09192a);
+        a.rim(x,y+13,102,51,18,on?GOLD:0xff557284,on?2:1);
+        txt(NAMES[p]+(p==2&&g.mode==0?" • Eş":""),x,y+2,18,on?GOLD:LIGHT);
         String info=g.phase==BID?(g.calls[p]<0?"—":g.calls[p]==0?"Pas":""+g.calls[p]):g.taken[p]+" el"+(g.mode==2?" / "+g.calls[p]:"");
-        txt(info,x,y+23,16,PALE);
+        txt(info,x,y+24,16,PALE);
+    }
+    void publicCards(){
+        int p=g.openSeat();
+        if(p<0)return;
+        List<Integer> h=g.hands.get(p);
+        box(250,251,451,73,18,0xe4081929);
+        a.rim(250,251,449,71,18,0xffb4925d,1.3f);
+        txt("AÇIK",65,240,14,GOLD);txt(NAMES[p],65,263,17,LIGHT);
+        float step=Math.min(36,331f/Math.max(1,h.size()-1));
+        if(h.isEmpty())txt("Kart kalmadı",282,251,17,PALE);
+        for(int i=0;i<h.size();i++){
+            int c=h.get(i);float x=282+(i-(h.size()-1)*.5f)*step;
+            box(x,251,Math.min(34,step-1),54,5,LIGHT);
+            int color=c/13%2==0?INK:RED;
+            txt(RANKS[c%13],x,239,c%13==8?18:21,color);
+            txt(SUITS[c/13],x,263,22,color);
+        }
+        hits.add(new Hit(250,251,451,73,0,OPEN_HAND));
+    }
+    static boolean leading(Game game){
+        for(int score:game.total)if(score>game.total[0])return false;
+        return true;
+    }
+    void sparkle(float x,float y,float progress){
+        if(progress<=0||progress>=1)return;
+        for(int i=0;i<12;i++){
+            double angle=i*Math.PI/6+.2;
+            float d=47+progress*(26+i%4*6);
+            star(x+(float)Math.cos(angle)*d,y+(float)Math.sin(angle)*d*1.2f,
+                (float)Math.sin(Math.PI*progress)*(4+i%3));
+        }
+    }
+    void confetti(){
+        if(resultAge>=2500||!effects)return;
+        int[] palette={GOLD,0xffff8d7f,0xff7affd5,0xff94b9ff,LIGHT};
+        for(int i=0;i<85;i++){
+            float f=(resultAge-(i*97)%700)/(1250f+i%6*95);
+            if(f<=0||f>=1)continue;
+            float x=(137*i)%500+(float)Math.sin(f*9+i)*28;
+            a.push(x,-10+1025*f*f,(i*70+f*512),1);
+            box(0,0,3+i%4,11,1,palette[i%5]);a.pop();
+        }
     }
     void draw(Game game,Art art){
         a=art;g=game;hits.clear();felt();
@@ -163,7 +254,8 @@ final class Table {
         txt("Dağıtım "+g.round+" / "+rounds,250,80,16,PALE);
         if(g.phase==DONE){results();return;}
         for(int p=1;p<g.n;p++)seat(p);
-        if(g.n==3)title("♦",250,194,43,GOLD);
+        if(g.n==3)accent(250,168,110);
+        publicCards();
         button(88,155,112,53,"Puanlar",SCORE,false);
         button(412,155,112,53,"Son el",LAST,false);
         boolean mine=g.turn==0&&g.phase!=TRICK;
@@ -171,12 +263,17 @@ final class Table {
             for(int i=0;i<g.table.size();i++){
                 int p=g.seats.get(i);
                 float x=250+(p==1?-79:p==3||p==2&&g.n==3?79:0);
-                float y=p==0?493:p==2&&g.n==4?327:410;
+                float y=p==0?493:p==2&&g.n==4?(g.openSeat()>=0?347:328):413;
                 if(i==g.table.size()-1){
-                    x+=(originX-x)*(1-flight); y+=(originY-y)*(1-flight);
+                    x+=(originX-x)*(1-flight); y+=(originY-y)*(1-flight)-38*(float)Math.sin(Math.PI*flight);
                 }
                 if(arrive<1){x+=(seatX(g.turn)-x)*(1-arrive);y+=(seatY(g.turn)-y)*(1-arrive);}
-                card(g.table.get(i),x,y,p==1?-6:x>250?6:p==0?3:-3,.83f*arrive,true,g.phase==TRICK&&g.winner()==i);
+                boolean winning=g.phase==TRICK&&g.winner()==i&&flight>=.99f;
+                float bounce=i==g.table.size()-1?(float)Math.sin(flight*Math.PI)*.18f:0;
+                if(winning)a.light(x,y,95,0xeaffb331);
+                card(g.table.get(i),x,y,(p==1?-6:x>250?6:p==0?3:-3)+bounce*62,
+                    (.83f+bounce+(winning?.046f:0))*arrive,true,winning);
+                if(winning&&arrive==1)sparkle(x,y,(playAge-235)/595);
             }
         }
         if(mine&&g.phase==BID)auction();
@@ -196,15 +293,22 @@ final class Table {
         }
         if(g.phase==PLAY||g.phase==TRICK){
             String s=g.phase==TRICK?(g.turn==0?"Eli aldın":NAMES[g.turn]+" aldı"):mine?"Sıra sende":NAMES[g.turn]+" oynuyor";
-            box(250,586,214,41,19,mine?GOLD:DARK);txt(s,250,586,19,mine?INK:CREAM);
+            boolean gold=mine||g.phase==TRICK;
+            if(gold)a.light(250,585,87,0x48ffca55);
+            a.rect(250,586,211,41,21,gold?0xffffedb4:0xff1e3942,gold?0xfff1b14b:DARK);
+            txt(s,250,586,19,gold?INK:CREAM);
+            if(gold){star(130,586,7);star(370,586,7);}
         }
-        box(250,649,437,61,16,0xc20b2128);
+        a.rect(250,649,449,69,21,0xff20374a,0xff091526);
+        a.rim(250,649,447,67,21,0xffad8c59,1.4f);
+        portrait(0,342,649,40,g.turn==0);
+        box(190,649,1,37,1,0x66ffffff);box(307,649,1,37,1,0x66ffffff);
         int target=g.mode==2?g.calls[0]:g.bid;
         txt(g.mode==2?"Hedefin":g.owner<0?"İhale":"İhale • "+NAMES[g.owner],116,636,15,PALE);
         txt(target<=0?"—":""+target,116,661,22,GOLD);
         if(g.trump>=0){box(250,649,45,46,7,LIGHT);txt(SUITS[g.trump],250,649,35,g.trump%2==1?RED:INK);}
         else txt("Koz  —",250,649,17,PALE);
-        txt("Sen   "+g.taken[0]+" el",383,636,18,CREAM);txt(LEVELS[g.difficulty],383,661,16,GOLD);
+        txt("Sen • "+g.taken[0]+" el",416,636,16,CREAM);txt(LEVELS[g.difficulty],416,661,15,GOLD);
         hand(mine);
     }
     void hand(boolean mine){
@@ -217,7 +321,12 @@ final class Table {
             boolean up=g.selected.contains(c)||hover==c;
             float y=(h.size()<=7?841:i<split?761:897)+offset*offset*.00027f-(up?14:0);
             boolean enabled=legal.contains(c)||mine&&g.phase==BURY;
-            card(c,250+offset,y,offset*.024f,1.01f,enabled||g.phase!=PLAY&&g.phase!=TRICK,up);
+            float f=ease((dealAge-i*24)/315f);
+            if(f<=0)continue;
+            float cx=250+offset*f,cy=410+(y-410)*f;
+            if(f<.62f)back(cx,cy,-48*(1-f),.55f+f);
+            else card(c,cx,cy,offset*.024f-48*(1-f),.5f+.51f*f,enabled||g.phase!=PLAY,up);
+            if(f<.95f)continue;
             hits.add(new Hit(250+offset,y+(up?7:0),93,up?145:131,offset*.024f,enabled?c:-1));
         }
     }
@@ -234,7 +343,10 @@ final class Table {
     }
     void results(){
         boolean end=g.round>=rounds;
-        title(end?"Maç bitti":"Dağıtım bitti",250,234,38,GOLD);
+        boolean won=end&&leading(g);
+        title(won?(g.mode==0?"Takımın lider":"Lidersin!"):end?"Maç bitti":"Dağıtım bitti",250,234,38,GOLD);
+        accent(250,286,255);
+        if(won){star(91,232,10);star(409,232,10);}
         int best=g.total[0];for(int t:g.total)best=Math.max(best,t);
         for(int i=0;i<g.total.length;i++){
             int y=344+i*96;
@@ -245,5 +357,6 @@ final class Table {
             txt("Toplam  "+g.total[i],378,y,19,GOLD);
         }
         button(250,795,316,68,end?"Yeni maç":"Sonraki dağıtım",NEXT,true);
+        if(won)confetti();
     }
 }
