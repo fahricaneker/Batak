@@ -1,10 +1,10 @@
 # Batak • Dört Masa
 
-Botlara karşı veya aynı ağda dört kişiyle oynanan Türkçe kart oyunu. Eşli İhaleli, İhaleli, Koz Maça ve Gömmeli oynanabilir. Kural varyantları oyun menüsünde açıklanır.
+Botlarla, internetten veya yerel ağda oynanan Türkçe kart oyunu. Eşli İhaleli, İhaleli, Koz Maça ve Gömmeli oynanabilir. Kural varyantları oyun menüsünde açıklanır.
 
 ## Android
 
-0.9 sürümünde dikey masa, renkli kart atışları, dağıtım bazında skor tablosu ve masa ayarları bulunur. Maça başlamadan önce 4, 8 veya 12 dağıtım seçebilirsiniz.
+0.11 sürümünde dikey masa, renkli kart atışları, dağıtım bazında skor tablosu ve masa ayarları bulunur. Maça başlamadan önce 4, 8 veya 12 dağıtım seçebilirsiniz.
 
 El geçmişi, mevcut dağıtımda tamamlanmış elleri atış sırasıyla gösterir. Yeni dağıtımda geçmiş sıfırlanır. Hedef göstergesi eşli oyunda takımın toplamını kullanır. İstatistikler menüsü her masa için biten maçları, liderlikleri ve en yüksek maç puanını cihazda saklar. Eşit birincilikler liderlik sayılır. Kurallar, açık el ve skor gibi pencereler açıkken oyun duraklar.
 
@@ -24,19 +24,31 @@ GitHub Actions içindeki **Android APK** iş akışı Java testlerini çalışt�
 
 Profil adı, fotoğraf, XP, altın, rozetler, günlük görevler, seçilen kozmetikler ve kayıtlar bu cihazda saklanır. Altının nakit karşılığı yoktur. Hızlı maç tek dağıtım sürer. Çok zor turnuvada ikinci ve dördüncü dağıtımı lider bitirenler ilerler. Sekizinci dağıtımın sonunda lider kupayı alır. Eşit liderlik yeterlidir. Rövanş aynı modda yeni bir maç başlatır. Oyun içinde kendi avatarına dokunarak tepki gönder.
 
-## Arkadaşlarla
+## İnternetten oyna
+
+0.11 bağlı APK ile **Online oyna** bölümünden Google hesabına giriş yap. 10 haneli kodun hesabına bağlıdır. Arkadaşlarım menüsünden istek gönder, gelen isteği kabul et veya reddet. Listeyi yenileyerek yeni davetleri görebilirsin.
+
+**Hemen eşleş** açık oda arar, bulamazsa bir oda açar. Açık odalar listelenir. Özel odalar listelenmez, 8 haneli kodu bilen giriş yapmış kullanıcılar katılabilir. Oda sahibi arkadaşlarını davet edebilir. Dört kişi olduğunda tek dağıtımlık Eşli İhaleli maçı başlar. İnternet için ortak Wi-Fi gerekmez.
+
+Oda sahibi oyunu telefonunda yönetir. Firebase Realtime Database masaları, arkadaşlıkları, davetleri, hamleleri ve oyunculara özel el verilerini taşır. Oda sahibi oyundan çıkarsa masa kapanır. Maç sırasında bir kişinin ayrılması da maçı sonlandırır. Özel masanın kodunu yalnızca katılmasını istediğin kişilerle paylaş. Bu yapı bağımsız bir hakem sunucusu sağlamaz ve dereceli sıralamaya puan yazmaz.
+
+## Yerel ağda arkadaşlarla
 
 Aynı güvenilir Wi-Fi ağına bağlı dört telefondan birinde **Arkadaşlarla → Wi-Fi masası kur** seç. Diğerlerinde katıl seçeneğine ekrandaki adresi ve kodu birlikte yaz. Örneğin `192.168.1.5 #123456`. Masa tek dağıtım Eşli İhaleli oynatır. Bağlantı koparsa masa kapanır. Yerel ağ trafiği şifresizdir, masa sahibi oyunu yönetir. Yönlendiricide cihaz izolasyonu açıksa bağlantı kurulamayabilir. İnternete port açma. Profil fotoğrafı cihazdan çıkmaz. Masa adı, sohbet ve el bilgisi oyuncular arasında paylaşılır. Açık el dışında rakip kartları istemciye yollanmaz.
 
 ## İnternet ve Google hizmetleri
 
-Standart APK’da Play, Google oturumu ve internet sunucusu kapalıdır. Bağlı sürümü oluşturmak için şu adımları izle.
+Standart çevrimdışı derlemede Google servisleri kapalıdır. 0.11 bağlı APK, internet masaları için Firebase kullanır. Play ürünleri ve sıralama için ayrıca Relay gerekir. Bağlı sürümü oluşturmak için şu adımları izle.
 
 1. Firebase Android uygulamasında paket ve imza parmak izlerini kaydet. Google ile girişi aç ve güncel `google-services.json` dosyasını `android/app/` dizinine koy. Gizli anahtarları depoya ekleme.
-2. Sunucu için JDK 17 ile `gradle -p server installDist` çalıştır. Firebase Admin için Application Default Credentials, Firestore, Play Android Publisher erişimi ve alan adına ait TLS anahtar deposunu yalnızca sunucu ortamında yapılandır. JVM varsayılan TLS sunucu soketi 24891 numaralı TCP portunu kullanır. İstemciye yönetici anahtarı verme. Firestore trWins koleksiyonuna doğrudan istemci erişimini kapat. Sıralamaya sadece rastgele eşleşme galibiyetleri yazılır. Ülke konum doğrulaması yapılmaz. Davetli masalar puan kazandırmaz.
+2. Firebase Realtime Database için europe-west1 bölgesindeki varsayılan veritabanını kullan ve database.rules.json dosyasını uygula. İsteğe bağlı sıralama ve ödeme sunucusu için JDK 17 ile `gradle -p server installDist` çalıştır. Firebase Admin için Application Default Credentials, Firestore, Play Android Publisher erişimi ve alan adına ait TLS anahtar deposunu yalnızca sunucu ortamında yapılandır. JVM varsayılan TLS sunucu soketi 24891 numaralı TCP portunu kullanır. İstemciye yönetici anahtarı verme. Firestore trWins koleksiyonuna doğrudan istemci erişimini kapat. Sıralamaya sadece rastgele eşleşme galibiyetleri yazılır. Ülke konum doğrulaması yapılmaz. Davetli masalar puan kazandırmaz.
 3. Play Console’da batak_premium aboneliğini ve batak_saray tek seferlik ürününü tanımla. Sunucu satın alma durumunu Google Play ile doğrular. AdMob uygulaması ve ödüllü reklam birimi ile izin mesajlarını yapılandır.
 4. `gradle -p android -Pconnected -PrelayHost=ALAN_ADI -PadsApp=UYGULAMA_KIMLIGI -PrewardUnit=REKLAM_BIRIMI :app:bundleRelease` ile derle. Canlı yayından önce kapalı testte hesap, abonelik yenileme ve iptal, reklam izni, ürün iadesi, bağlantı kesintileri ve gizlilik akışlarını kontrol et. Üretime geçmeden sohbet için engelleme, bildirim ve moderasyon, sunucu hız sınırları ve hesap silme süreçleri gerekir.
 5. GitHub Actions standart çıktıları üretir. Bağlı istemci ve sunucu için ayrıca derleme kontrolü yapar. Canlı altyapı dağıtımı yapmaz.
+
+## İnternet testleri
+
+Oyun motoru testlerinin sınıflarıyla birlikte checks/CloudGameTest.java dosyasını derle ve java -ea ile com.fahricaneker.batak.CloudGameTest çalıştır. Yerel 9104 portunda demo-batak veritabanı emülatörünü başlat. @firebase/rules-unit-testing ile firebase npm paketleri yüklüyken proje kökünde node checks/rooms.cjs komutu erişim kurallarını test eder.
 
 ## İlk web prototipi
 
