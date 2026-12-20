@@ -19,6 +19,13 @@ public class TableTest implements Table.Art {
     public static void main(String[] args){
         Table t=new Table();
         TableTest art=new TableTest();
+        for(int sheet:new int[]{Table.PROFILE,Table.STORE,Table.DAILY,Table.ONLINE,Table.ROOM,Table.TR,Table.EMOJI}){
+            t.sheet=sheet;t.draw(null,art);check(t,Table.CLOSE_SCORES);
+            if(sheet==Table.ONLINE){check(t,Table.HOST);check(t,Table.JOIN);}
+            if(sheet==Table.DAILY)check(t,Table.CLAIM);
+            if(sheet==Table.STORE)for(int i=0;i<6;i++)check(t,Table.BUY+i);
+        }
+        t.sheet=0;
         t.draw(null,art);check(t,Table.STATS);
         t.sheet=Table.STATS;t.draw(null,art);check(t,Table.CLOSE_SCORES);
         assert t.hits.size()==1;

@@ -23,6 +23,9 @@ public final class PlayServices extends Services {
     public PlayServices(MainActivity a){
         super(a);
         domain=a.getString(R.string.relay_host);
+        a.t.adsReady=!a.getString(R.string.reward_unit).isEmpty();
+        a.t.loginReady=!a.getString(R.string.web_client).isEmpty();
+        a.t.connected=a.t.loginReady&&!domain.isEmpty();
         if(a.getString(R.string.web_client).isEmpty())return;
         if(FirebaseApp.getApps(a).isEmpty())FirebaseApp.initializeApp(a,new FirebaseOptions.Builder()
             .setApiKey(a.getString(R.string.fb_key)).setProjectId(a.getString(R.string.fb_project))

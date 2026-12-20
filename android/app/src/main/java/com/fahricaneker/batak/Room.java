@@ -18,8 +18,8 @@ final class Room implements Closeable {
     final Socket[] clients=new Socket[4];
     final DataOutputStream[] streams=new DataOutputStream[4];
     volatile boolean closed;
-    int count,version;
-    Game game;
+    volatile int count;int version;
+    volatile Game game;
     ServerSocket server;
     Result result;
     final ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor();
@@ -154,6 +154,7 @@ final class Room implements Closeable {
         closed=true;
         timer.shutdownNow();
         for(Socket s:clients)if(s!=null)try{s.close();}catch(IOException ignored){}
+        for(DataOutputStream stream:streams)if(stream!=null)try{stream.close();}catch(IOException ignored){}
         if(server!=null)try{server.close();}catch(IOException ignored){}
     }
 }

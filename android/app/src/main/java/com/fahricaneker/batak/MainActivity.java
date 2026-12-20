@@ -110,6 +110,7 @@ public class MainActivity extends Activity {
         if(v.g==null){t.roomInfo=ip+"   #"+v.id;t.chat=v.count+" / 4 oyuncu";board.invalidate();return;}
         if(!v.msg.isEmpty()){t.chat=v.msg;react(v.msg);}
         if(source.version==v.seq)return;
+        t.hover=down=-1;
         source.version=v.seq;
         if(!t.online){t.sheet=0;paused=false;t.online=true;t.rounds=1;beginDeal();t.chat="";}
         if(v.g.table.size()>0&&(game==null||game.table.size()<v.g.table.size())){
@@ -179,15 +180,17 @@ public class MainActivity extends Activity {
     }
     private int down=-1,pendingMode;
     private final Runnable step=()->{
-        if(!running||paused||game==null)return;
+        if(!running||paused||game==null||t.online)return;
         if(game.phase==TRICK){
             collect=SystemClock.uptimeMillis();
             board.invalidate();
             clock.postDelayed(()->{
                 int winner=game.turn;game.autoStep();collect=0;
-                if(winner>0&&game.rng.nextInt(4)==0)react(NAMES[winner]+"  "+Club.EMOTES[game.rng.nextInt(6)]);
+                if(winner>0&&game.phase!=DONE&&game.rng.nextInt(4)==0)react(NAMES[winner]+"  "+Club.EMOTES[game.rng.nextInt(6)]);
                 if(game.phase==DONE){
-                    today();t.club.finish(game,t.rounds);snapshot();
+                    today();
+                    if(t.cup()&&(game.round==2||game.round==4)&&!Table.leading(game))t.rounds=game.round;
+                    t.club.finish(game,t.rounds);snapshot();
                     result=SystemClock.uptimeMillis();
                     if(game.round==t.rounds){
                         t.record(game);
@@ -287,11 +290,13 @@ public class MainActivity extends Activity {
             t.difficulty=v[0];t.direction=v[1]==0?-1:1;
             t.theme=t.themeIndex(v[2]);t.fast=v[3]==1;sound=v[6]==1;t.effects=v[5]==1;
             int count=(v[4]+1)*4;
-            if(game==null)t.rounds=count;else game.difficulty=t.difficulty;
+            if(game==null)t.rounds=count;else game.difficulty=t.cup()?3:t.difficulty;
             prefs.edit().putBoolean("effects",t.effects).putInt("difficulty",t.difficulty).putInt("direction",t.direction)
                 .putInt("felt",t.theme).putBoolean("fast",t.fast).putBoolean("sound",sound)
                 .putInt("rounds",count).apply();
         }
+        if(game!=null&&t.cup())t.difficulty=3;
+        if(game!=null&&!t.online&&t.club.format==1)t.fast=true;
         t.panel=null;t.expanded=-1;paused=false;playClip(0);refresh();
     }
     private void rules(){showSheet(RULES);}

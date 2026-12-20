@@ -177,7 +177,17 @@ final class Table {
     String[] ranking={};
     int speaker;
     float reactionAge=3000;
-    boolean online,connected;
+    boolean online,connected,adsReady,loginReady;
+    boolean cup(){return !online&&club.format==2;}
+    String stage(){return g.round<=2?"Çeyrek final":g.round<=4?"Yarı final":"Final";}
+    void service(float y,float w,String label,int code,boolean ready){
+        if(ready)button(250,y,w,53,label,code,false);
+        else{
+            box(250,y,w,51,16,0xb8071422);
+            txt(label,250,y-8,16,0xffadc4cd);
+            txt("Bağlı değil",250,y+12,12,0xff9daab4);
+        }
+    }
     void menu(){
         box(250,79,454,105,28,0xcf081829);
         a.rim(250,79,452,103,27,0xaae6b56f,1);
@@ -198,7 +208,7 @@ final class Table {
         title("BATAK",250,275,57,GOLD);
         star(128,277,9);star(372,277,9);
         for(int i=0;i<3;i++)button(101+149*i,354,141,54,FORMATS[i],FORMAT+i,club.format==i);
-        txt(club.format==2?"Kupa mücadelesi   •   8 dağıtım   •   Çok zor":club.format==1?"Tek dağıtım   •   Hızlı oyun":rounds+" dağıtım   •   "+LEVELS[difficulty],250,410,17,PALE);
+        txt(club.format==2?"Eleme   •   2 + 2 + 4 dağıtım   •   Çok zor":club.format==1?"Tek dağıtım   •   Hızlı oyun":rounds+" dağıtım   •   "+LEVELS[difficulty],250,410,17,PALE);
         int[] hi={0xff247c70,0xff754582,0xff295ba8,0xffac494c};
         int[] lo={0xff073e39,0xff351c48,0xff102950,0xff511d33};
         for(int i=0;i<4;i++){
@@ -238,7 +248,7 @@ final class Table {
                 box(x,y,187,61,14,ok?0xff74501f:0xff102637);
                 txt((ok?"★ ":"☆ ")+Club.MEDALS[i],x,y,16,ok?GOLD:PALE);
             }
-            button(250,704,340,63,account.isEmpty()?"Google ile giriş":"Oturumu kapat",GOOGLE,true);
+            service(704,340,account.isEmpty()?"Google ile giriş":"Oturumu kapat",GOOGLE,loginReady);
             txt(account,250,762,16,PALE);
         }else if(sheet==DAILY){
             txt("Bakiyen   ♦ "+club.coins+" altın",250,228,22,GOLD);
@@ -251,7 +261,7 @@ final class Table {
                 if(!got&&ready)button(365,y,119,58,"Al",CLAIM+i,true);
                 else txt(got?"✓ Alındı":club.progress[i]+" / "+Club.GOALS[i],365,y,19,PALE);
             }
-            button(250,711,365,65,"Ödüllü reklam   •   +50 altın",AD,false);
+            service(711,365,"Ödüllü reklam   •   +50 altın",AD,adsReady);
         }else if(sheet==STORE){
             txt("Desteler ve masalar    •    ♦ "+club.coins,250,215,18,CREAM);
             for(int i=0;i<6;i++){
@@ -263,13 +273,22 @@ final class Table {
                 boolean active=i<4?club.deck==i:theme==i-1;
                 button(x,y+29,161,46,active?"✓ Seçili":club.has(i)?"Kullan":"♦ "+Club.PRICE[i],BUY+i,!club.has(i)&&club.coins>=Club.PRICE[i]);
             }
-            button(250,698,390,53,"Reklamsız Premium",BUYVIP,false);
-            button(250,760,390,53,"Saray destesi + VIP masa",PACK,false);
+            service(698,390,"Reklamsız Premium",BUYVIP,connected);
+            service(760,390,"Saray destesi + VIP masa",PACK,connected);
         }else if(sheet==ONLINE){
             String[] labels={"Wi-Fi masası kur","Wi-Fi masasına katıl","İnternette masa kur","Davet koduyla katıl","Rastgele eşleş","Türkiye sıralaması"};
             int[] codes={HOST,JOIN,PRIVATE,INVITE,RANDOM,RANK};
             txt("Eşli İhaleli   •   4 gerçek oyuncu",250,228,19,PALE);
-            for(int i=0;i<6;i++)button(250,299+i*85,358,63,labels[i],codes[i],i==0);
+            for(int i=0;i<2;i++)button(250,299+i*85,358,63,labels[i],codes[i],i==0);
+            if(connected)for(int i=2;i<6;i++)button(250,299+i*85,358,63,labels[i],codes[i],false);
+            else{
+                txt("Aynı Wi-Fi ağına bağlanın.",250,487,20,GOLD);
+                txt("Bir kişi masayı kursun. Diğer üç kişi",250,541,17,CREAM);
+                txt("adres ve kodu birlikte girsin.",250,572,17,CREAM);
+                txt("Örnek   192.168.1.5 #123456",250,628,17,PALE);
+                txt("Yalnızca güvendiğin ağlarda oyna.",250,685,16,PALE);
+                txt("İnternet sunucusu bağlı değil.",250,748,16,PALE);
+            }
         }else if(sheet==ROOM){
             for(int i=0;i<4;i++)back(160+i*60,345,(i-1.5f)*13,.94f);
             txt(roomInfo,250,475,20,GOLD);
@@ -278,13 +297,14 @@ final class Table {
         }else if(sheet==TR){
             for(int i=0;i<ranking.length&&i<10;i++)txt((i+1)+".   "+ranking[i],250,244+i*54,20,i<3?GOLD:CREAM);
         }else{
-            txt(chat,250,245,17,PALE);
+            txt(chat,250,245,chat.length()>26?14:17,PALE);
             for(int i=0;i<6;i++){
                 int x=127+i%3*123,y=357+i/3*120;
                 box(x,y,100,94,21,0xdd102333);txt(Club.EMOTES[i],x,y,41,CREAM);
                 hits.add(new Hit(x,y,100,94,0,SEND+i));
             }
             if(online)button(250,617,310,67,"Mesaj yaz",CHAT,true);
+            else txt("Tepkini seç",250,618,19,PALE);
         }
         txt(note,250,810,16,GOLD);
         button(250,875,260,61,sheet==ROOM?"Masadan ayrıl":g==null?"Menüye dön":"Masaya dön",CLOSE_SCORES,false);
@@ -493,7 +513,7 @@ final class Table {
             box(359,671,24,21,9,DARK);txt("☺",359,671,19,GOLD);
             if(reactionAge<2450){
                 float y=539-(effects?15*(float)Math.sin(reactionAge/450):0);
-                box(250,y,332,42,19,0xf0091623);txt(reaction,250,y,17,CREAM);
+                box(250,y,332,42,19,0xf0091623);txt(reaction,250,y,reaction.length()>26?13:17,CREAM);
             }
         }
         if(showHand&&game!=null&&game.openSeat()>=0)handSheet();
@@ -504,7 +524,7 @@ final class Table {
         button(80,65,100,56,"‹ Menü",MENU,false);
         button(420,65,100,56,"Ayarlar",SETTINGS,false);
         txt(LABEL[g.mode],250,52,23,CREAM);
-        txt("Dağıtım "+g.round+" / "+rounds,250,80,16,PALE);
+        txt((cup()?stage()+"   ":"Dağıtım ")+g.round+" / "+rounds,250,80,16,PALE);
         if(g.phase==DONE){results();return;}
         for(int p=1;p<g.n;p++)seat(p);
         if(g.n==3)accent(250,168,110);
@@ -618,7 +638,7 @@ final class Table {
     void results(){
         boolean end=g.round>=rounds;
         boolean won=end&&leading(g);
-        title(won?(g.mode==0?"Takımın lider":"Lidersin!"):end?"Maç bitti":"Dağıtım bitti",250,234,38,GOLD);
+        title(cup()&&end?(won?"Kupa senin!":"Elendin"):won?(g.mode==0?"Takımın lider":"Lidersin!"):end?"Maç bitti":"Dağıtım bitti",250,234,38,GOLD);
         accent(250,286,255);
         if(won){star(91,232,10);star(409,232,10);}
         int best=g.total[0];for(int t:g.total)best=Math.max(best,t);
@@ -630,8 +650,9 @@ final class Table {
             txt((g.score(i)>0?"+":"")+g.score(i),253,y,20,g.score(i)>0?PALE:0xffff9585);
             txt("Toplam  "+g.total[i],378,y,19,GOLD);
         }
+        if(cup()&&!end&&g.round<4)txt("2. ve 4. dağıtımda liderler ilerler",250,681,16,PALE);
         if(!online)txt("+"+club.grant+" XP    •    +"+club.earned+" altın",250,716,22,GOLD);
-        button(250,795,316,68,online?"Menüye dön":end?"Rövanş":"Sonraki dağıtım",NEXT,true);
+        button(250,795,316,68,online?"Menüye dön":end?"Rövanş":cup()&&g.round==2?"Yarı finale geç":cup()&&g.round==4?"Finale geç":"Sonraki dağıtım",NEXT,true);
         if(won){
             a.light(250,149,78,0x70f6ad21);
             for(int k:new int[]{-1,1})a.rim(250+k*30,141,32,34,15,GOLD,5);
