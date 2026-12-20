@@ -1,0 +1,11 @@
+{
+  "devDependencies": {
+    "firebase-tools": "^16.0.1"
+  },
+  "name": "batak",
+  "scripts": {
+    "test": "node --test",
+    "start": "firebase emulators:start --only hosting --project demo-batak",
+    "deploy": "firebase deploy --only hosting"
+  }
+}

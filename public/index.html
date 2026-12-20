@@ -1,0 +1,59 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batak • Dört Masa</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#051a19;color:#fff8e7;font:15px system-ui;text-align:center}main{margin:auto;max-width:580px;min-height:100dvh;padding:18px 14px;background:radial-gradient(ellipse at 50% 28%,#155846,transparent 60%),repeating-linear-gradient(45deg,#ffffff02 0 1px,transparent 1px 5px),#082621}header,.line{display:flex;align-items:center;justify-content:space-between;gap:6px}header{margin-bottom:16px}small,.muted{color:#a6c8bd;font-size:12px}b,.gold{color:#ffd58a}button{cursor:pointer;touch-action:manipulation;color:#fff8e7;background:#174339;border:1px solid #ffffff26;font:bold 14px system-ui;padding:12px;border-radius:12px}button:active{scale:.97}button:disabled{opacity:.44;cursor:default}.primary{background:linear-gradient(#ffe8b6,#edb45f);color:#39270e}h1{font: bold 56px Georgia;letter-spacing:5px;margin:24px 0 3px}h2{font: bold 25px Georgia;margin:12px 0}.fan{height:133px;display:flex;align-items:end;justify-content:center;margin:10px 0 0}.card{display:inline-flex;flex-direction:column;justify-content:space-between;align-items:flex-start;background:linear-gradient(135deg,#fff,#f4ecd8);color:#15242a;border:1px solid #dcd5c4;border-radius:7px;box-shadow:0 3px 5px #021b1944;width:48px;height:68px;padding:4px;font:bold 18px Georgia;line-height:1}.red{color:#c62d42}.card i{font:normal 25px Georgia;align-self:center}.fan .card{width:78px;height:109px;margin:0 -14px;font-size:26px;transform:rotate(var(--a));transform-origin:bottom}.fan i{font-size:44px}.menu{display:grid;gap:10px;margin:24px 0 15px}.mode{display:flex;align-items:center;text-align:left;padding:14px;background:linear-gradient(115deg,#1c5044,#10332e);gap:14px;border-radius:16px}.mode:hover{border-color:#ffdb9a}.mode span{font-size:18px;flex:1}.mode small{display:block;font-weight:400;margin-top:4px}.mode strong{display:grid;place-items:center;width:48px;height:48px;border-radius:13px;font:30px Georgia;background:#0a2a25;color:#ffd189}.mode:last-child{border-color:#e8b76199}.mode:last-child strong{background:#f7c781;color:#51251f}
+.felt{margin:12px auto;min-height:180px;border:4px double #ba935a88;border-radius:70px;background:radial-gradient(#22755a,#0b483c);display:flex;align-items:center;justify-content:center;gap:5px;box-shadow:inset 0 0 26px #041b1888}.seat{flex:1;padding:8px 0;background:#061e1c80;border-radius:10px;border:1px solid transparent;font-size:13px}.active{border-color:#ffd58a;color:#ffd58a}.seat small{display:block}.hand{display:grid;gap:6px;grid-template-columns:repeat(7,1fr);margin:15px 0}.hand .card{width:100%;height:clamp(59px,9vh,82px);font-size:clamp(16px,4vw,21px)}.hand .card i{font-size:clamp(22px,6vw,30px)}.selected{outline:3px solid #ffb833;transform:translateY(-5px)}.actions{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:12px 0}.actions button{min-width:42px}.status{min-height:28px;font-weight:600}.felt small{display:block;margin-top:4px}.result{padding:12px 0;border-bottom:1px solid #ffffff24}dialog{max-width:min(92vw,400px);color:white;background:#123c33;border:1px solid #a78954;border-radius:18px;line-height:1.6}dialog::backdrop{background:#001814cc}p{line-height:1.6}button:focus-visible{outline:3px solid orange}
+</style>
+<main id="app"></main><dialog id="info"><section id="desc"></section><button onclick="info.close()">Kapat</button></dialog>
+<script src="engine.js"></script>
+<script>
+const app=document.getElementById('app'),info=document.getElementById('info')
+let x,selected=[],timer,round,total
+const labels=['4 kişi · Can ile ortaksın','4 kişi · Tek başına yarış','4 kişi · Koz her zaman maça','3 kişi · Ortada 4 kapalı kart']
+function card(c,attr='',tag='span'){return '<'+tag+' class="card '+(suit(c)%2?'red ':'')+(selected.includes(c)?'selected':'')+'" '+attr+'>'+[2,3,4,5,6,7,8,9,10,'J','Q','K','A'][rank(c)]+'<i>'+suits[suit(c)]+'</i></'+tag+'>'}
+function help(){
+ document.getElementById('desc').innerHTML='<h2>Masa kuralları</h2><p>Eşli ve Gömmeli en az 8, İhaleli en az 5 ile açılır. Herkes pas derse ilk oyuncu taban sayıyı alır. Gömmeli’de kazanan ortadaki 4 kartı alır, 4 kart gömer ve kozu belirler.</p><p>Koz Maça’da herkes kendi hedefini söyler. Diğer masalarda ihaleyi alan başlar. İlk renge uy, yoksa koz at. Mümkünse yerdeki en güçlü kartı geç. Koz çıkmadan yalnızca elinde başka renk yoksa kozla başlayabilirsin.</p><p>Hedefi tutturan aldığı el kadar kazanır, tutturamayan hedefi kadar kaybeder. İhale dışındakilerin hedefi 1. Eşli’de ortakların elleri toplanır. Her maç 4 dağıtım sürer.</p>';info.showModal()
+}
+function home(){
+ clearTimeout(timer);selected=[];x=null
+ app.innerHTML='<header><b>♠ &nbsp; DÖRT MASA</b><button onclick="help()">Nasıl oynanır?</button></header><div class="fan">'+[11,24,38,12].map((c,i)=>card(c,'style="--a:'+(i*17-25.5)+'deg;translate:0 '+(i===0||i===3?9:-4)+'px"')).join('')+'</div><h1>BATAK</h1><small style="letter-spacing:3px">MASANI SEÇ</small><div class="menu">'+modes.map((m,i)=>'<button class="mode" onclick="start('+i+')"><strong>'+['♣','♥','♠','♦'][i]+'</strong><span>'+m+'<small>'+labels[i]+'</small></span><b>›</b></button>').join('')+'</div><small>Botlarla oyna &nbsp; • &nbsp; 4 dağıtımlık maç</small>'
+}
+function start(m){round=1;total=Array([2,4,4,3][m]).fill(0);next(m)}
+function next(m){selected=[];x=deal(m,(round-1)%(m===3?3:4));render()}
+function act(f){f();render()}
+function pick(c){
+ if(x.phase==='play')play(x,c)
+ else if(selected.includes(c))selected=selected.filter(v=>v!==c)
+ else if(selected.length<4)selected.push(c)
+ render()
+}
+function render(){
+ clearTimeout(timer)
+ const p=x.turn,phase=x.phase,me=!p&&phase!=='trick',done=phase==='done'
+ let status=names[p]+' düşünüyor…',actions='',allowed=[]
+ let top='<header><button onclick="if(x.phase===\'done\'||confirm(\'Maçtan çıkılsın mı?\'))home()">‹ Menü</button><div><b>'+modes[x.m]+'</b><br><small>Dağıtım '+round+' / 4</small></div><button onclick="help()">Kurallar</button></header>'
+ if(done){
+  const points=scores(x),tot=total.map((v,i)=>v+points[i]),who=x.m===0?['Sen + Can','Ece + Ada']:names
+  app.innerHTML=top+'<h2>'+(round===4?'Maç bitti':'Dağıtım bitti')+'</h2>'+(round===4?'<p class="gold">Lider · '+tot.map((v,i)=>v===Math.max(...tot)?who[i]:null).filter(Boolean).join(' / ')+'</p>':'')+'<div class="line muted"><span>Oyuncu</span><span>Bu tur / Toplam</span></div>'+tot.map((v,i)=>'<div class="line result">'+who[i]+'<b>'+(points[i]>0?'+':'')+points[i]+' / '+v+'</b></div>').join('')+'<p><button class="primary" id="advance">'+(round===4?'Yeni maç':'Sonraki dağıtım')+'</button></p>'
+  document.getElementById('advance').onclick=()=>{if(round===4)start(x.m);else{total=tot;round++;next(x.m)}};return
+ }
+ if(phase==='trick')status=p?names[p]+' eli aldı':'Eli aldın!'
+ else if(me){
+  if(phase==='bid'){
+   status=x.m===2?'Kaç el alırsın?':'İhaleye gir veya pas geç'
+   if(x.m!==2)actions='<button onclick="act(()=>bid(x,0))">Pas</button>'
+   for(let i=Math.max(x.min,x.bid+1);i<=x.size;i++)actions+='<button onclick="act(()=>bid(x,'+i+'))">'+i+'</button>'
+  }else if(phase==='bury'){
+   status='Gömeceğin 4 kartı seç · '+selected.length+'/4'
+   actions='<button class="primary" '+(selected.length===4?'':'disabled')+' onclick="act(()=>{bury(x,selected);selected=[]})">4 kartı göm</button>';allowed=x.h[0]
+  }else if(phase==='trump'){
+   status='Kozunu seç';actions=suits.map((s,i)=>'<button style="font-size:24px" onclick="act(()=>trump(x,'+i+'))">'+s+'</button>').join('')
+  }else{status='Sıra sende · Kartını oyna';allowed=legal(x)}
+ }
+ const seats=x.taken.map((v,i)=>'<div class="seat '+(i===p?'active':'')+'">'+names[i]+(x.m===0&&i===2?' ✦':'')+'<small>'+(phase==='bid'?(x.calls[i]===null?'…':x.calls[i]||'Pas'):v+' el'+(x.m===2?' / '+x.calls[i]:''))+'</small></div>').join('')
+ const center=x.table.map(t=>'<div>'+card(t.c)+'<small>'+names[t.p]+'</small></div>').join('')||'<div><div style="font:42px Georgia;color:#d7c18d">'+(suits[x.trump]||'♠ ♢ ♣ ♡')+'</div><small>'+(x.m===3&&phase==='bid'?'4 kart kapalı':modes[x.m])+'</small></div>'
+ app.innerHTML=top+'<div class="line">'+seats+'</div><div class="felt">'+center+'</div><div class="line"><small>'+(x.owner<0?labels[x.m]:'İhale · '+names[x.owner]+' '+x.bid)+'</small><b>Koz '+(suits[x.trump]||'—')+'</b></div><div class="actions">'+actions+'</div><div class="status">'+status+'</div><div class="hand">'+x.h[0].map(c=>card(c,allowed.includes(c)?'onclick="pick('+c+')"':phase==='play'||phase==='trick'?'disabled':'style="cursor:default"','button')).join('')+'</div><small>Toplam puanın · '+total[0]+'</small>'
+ if(!me)timer=setTimeout(()=>act(()=>bot(x)),phase==='trick'?1000:530)
+}
+home()
+</script></html>
