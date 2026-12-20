@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
             collect=SystemClock.uptimeMillis();
             board.invalidate();
             clock.postDelayed(()->{
-                game.step();collect=0;
+                game.autoStep();collect=0;
                 if(game.phase==DONE){
                     result=SystemClock.uptimeMillis();
                     if(game.round==t.rounds&&Table.leading(game))playClip(4);
@@ -58,8 +58,11 @@ public class MainActivity extends Activity {
             },t.effects?285:70);
         }else{
             if(game.humanTurn())return;
-            if(game.phase==PLAY)animate(t.seatX(game.turn),t.seatY(game.turn));
-            game.step();refresh();
+            if(game.phase==PLAY){
+                if(game.openSeat()==game.turn)animate(t.exposedX,t.exposedY);
+                else animate(t.seatX(game.turn),t.seatY(game.turn));
+            }
+            game.autoStep();refresh();
         }
     };
     @Override public void onCreate(Bundle b){
@@ -105,7 +108,7 @@ public class MainActivity extends Activity {
         popup(new AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("Tamam",null));
     }
     @Override public void onBackPressed(){
-        if(t.showScores){closeScores();return;}
+        if(t.showScores||t.showHand){closeOverlay();return;}
         if(t.panel!=null){settingAction(t.expanded>=0?COLLAPSE:CANCEL);return;}
         if(game==null){super.onBackPressed();return;}
         if(game.phase==DONE&&game.round==t.rounds){game=null;refresh();return;}
@@ -145,13 +148,13 @@ public class MainActivity extends Activity {
         t.panel=null;t.expanded=-1;paused=false;playClip(0);refresh();
     }
     private void rules(){
-        message("Masa kuralları","Kartları parmağınla gezip seçtiğin kartın üzerinde bırak. Vazgeçmek için elinin üstüne doğru masaya kaydır.\n\nEşli İhaleli ve Gömmeli 8, İhaleli 5 ile açılır. Herkes pas geçerse ilk oyuncu taban sayıyı alır. Eşli’de Can ortağın. Koz seçilince ihaleyi alanın ortağının eli herkese açılır. Açık kartlara dokunarak büyütebilirsin. İhaleyi kazanan iki eli de sırası geldiğinde oynar. İhaleyi sen aldıysan Can’ın sırası geldiğinde onun kartları alta, senin kartların üste geçer. Can ihaleyi alırsa senin kartlarını o oynar. Gömmeli’de ihaleyi alan 4 kapalı kartı alır, 4 kart gömer ve kozu seçer. Koz Maça’da herkes hedefini belirler.\n\nİlk renge uy. Yoksa koz at. Mümkünse yerdeki en güçlü kartı geç. Koz kırılmadan yalnızca elinde başka renk kalmadıysa kozla başlayabilirsin.\n\nHedefini tutturursan aldığın el kadar puan kazanırsın. Aksi halde hedefin kadar kaybedersin. İhaleyi alamayanların hedefi 1 eldir. Eşli’de takımın aldığı eller toplanır.");
+        message("Masa kuralları","Kartları parmağınla gezip seçtiğin kartın üzerinde bırak. Vazgeçmek için elinin üstüne doğru masaya kaydır.\n\nEşli İhaleli ve Gömmeli 8, İhaleli 5 ile açılır. Herkes pas geçerse ilk oyuncu taban sayıyı alır. Eşli’de Can ortağın. Koz seçilince ihaleyi alanın ortağının eli herkese açılır. Açık kartlara dokunarak büyütebilirsin. İhaleyi kazanan iki eli de sırası geldiğinde oynar. İhaleyi sen aldıysan Can’ın sırası geldiğinde üstteki aydınlık kartlardan birine dokun. Kendi kartların her zaman altta kalır. Botlar eşlerinin en yüksek teklifini artırmaz. Can ihaleyi alırsa senin kartlarını o oynar. Gömmeli’de ihaleyi alan 4 kapalı kartı alır, 4 kart gömer ve kozu seçer. Koz Maça’da herkes hedefini belirler.\n\nİlk renge uy. Yoksa koz at. Mümkünse yerdeki en güçlü kartı geç. Koz kırılmadan yalnızca elinde başka renk kalmadıysa kozla başlayabilirsin.\n\nHedefini tutturursan aldığın el kadar puan kazanırsın. Aksi halde hedefin kadar kaybedersin. İhaleyi alamayanların hedefi 1 eldir. Eşli’de takımın aldığı eller toplanır.");
     }
-    private void closeScores(){
-        t.showScores=false;paused=false;playClip(0);refresh();
+    private void closeOverlay(){
+        t.showScores=t.showHand=false;paused=false;playClip(0);refresh();
     }
     private void act(int code,float x,float y){
-        if(t.showScores){if(code==CLOSE_SCORES)closeScores();return;}
+        if(t.showScores||t.showHand){if(code==CLOSE_SCORES)closeOverlay();return;}
         if(t.panel!=null){settingAction(code);return;}
         if(code<0||paused)return;
         if(code>=100)playClip(0);
@@ -162,18 +165,7 @@ public class MainActivity extends Activity {
         Game g=game;
         if(g==null)return;
         if(code==OPEN_HAND&&g.openSeat()>=0){
-            int player=g.topSeat();
-            LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
-            for(int suit=0;suit<4;suit++){
-                StringBuilder ranks=new StringBuilder();
-                for(int c:g.hands.get(player))if(c/13==suit)ranks.append(RANKS[c%13]).append("  ");
-                TextView row=new TextView(this);row.setTextSize(20);row.setTypeface(Typeface.DEFAULT_BOLD);
-                row.setPadding(dp(22),dp(13),dp(14),dp(13));
-                row.setTextColor(suit%2==0?0xfff5f7ff:0xffff8699);
-                row.setText(SUITS[suit]+"    "+(ranks.length()==0?"—":ranks.toString()));list.addView(row);
-            }
-            popup(new AlertDialog.Builder(this).setTitle(g.partnerTurn()?"Senin elin":NAMES[player]+" • Açık el").setView(list)
-                .setPositiveButton("Masaya dön",null));return;
+            stopClock();paused=true;t.showHand=true;board.invalidate();return;
         }
         if(code==SCORE){
             stopClock();paused=true;t.showScores=true;board.invalidate();return;
@@ -187,9 +179,10 @@ public class MainActivity extends Activity {
             g.bury();
         }else if(code<52&&g.phase==BURY){
             if(!g.selected.remove(Integer.valueOf(code))&&g.selected.size()<4)g.selected.add(code);
-        }else if(code<52&&g.phase==PLAY&&g.legal().contains(code)){
-            if(g.partnerTurn())animate(t.seatX(2),t.seatY(2));else animate(x,y);
-            g.play(code);
+        }else if(code<52&&g.phase==PLAY){
+            int seat=y<600?2:0;
+            if(!g.playFromTouch(seat,code))return;
+            animate(x,y);
         }
         refresh();
     }

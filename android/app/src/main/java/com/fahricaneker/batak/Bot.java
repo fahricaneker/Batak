@@ -24,7 +24,7 @@ final class Bot {
         for(int s=0;s<4;s++)if(s!=trump&&len[s]<2&&len[trump]>=4)value+=.28;
         value+=(g.rng.nextDouble()-.5)*new double[]{3.2,1.6,.9,.55}[g.difficulty];
         if(g.mode==2)return Math.max(1,Math.min(g.size,(int)Math.floor(value-.12)));
-        if(g.mode==0&&g.owner>=0&&g.owner%2==g.turn%2)value-=1.25;
+        if(g.mode==0&&g.owner>=0&&g.owner%2==g.turn%2)return 0;
         if(value<g.minimum()-.42)return 0;
         if(value<g.minimum()+.45&&g.rng.nextDouble()<.24)return 0;
         // A raise reveals little about the final ceiling of the hand.

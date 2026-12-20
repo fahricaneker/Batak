@@ -45,6 +45,13 @@ public class TableTest implements Table.Art {
             while(game.phase!=DONE){
                 assert game.openSeat()==exposed;
                 t.draw(game,art);check(t,Table.OPEN_HAND);
+                t.showHand=true;t.draw(game,art);check(t,Table.CLOSE_SCORES);
+                assert t.hits.size()==1;
+                t.showHand=false;t.draw(game,art);
+                if(exposed==1)assert t.exposedX<120;
+                if(exposed==3)assert t.exposedX>380;
+                if(exposed==2)assert t.exposedY<350;
+                if(exposed==0)assert t.exposedY>680;
                 int before=game.hands.get(exposed).size();
                 if(game.phase==PLAY){
                     int controller=game.turn==exposed?bidder:game.turn;
@@ -53,7 +60,12 @@ public class TableTest implements Table.Art {
                     if(game.humanTurn()){
                         humanPlays++;
                         for(int c:game.legal())check(t,c);
-                        assert game.topSeat()==(game.turn==2?0:exposed);
+                        assert game.partnerTurn()==(game.turn==2);
+                        assert !game.autoStep();
+                        for(Table.Hit hit:t.hits)if(hit.code>=0&&hit.code<52){
+                            assert game.turn==2?hit.y<350:hit.y>680;
+                            assert t.hit(hit.x-10,hit.y)==hit.code||game.turn==0;
+                        }
                     }
                     for(Table.Hit hit:t.hits)if(hit.code>=0&&hit.code<52){
                         assert game.humanTurn()&&game.legal().contains(hit.code);
@@ -64,7 +76,11 @@ public class TableTest implements Table.Art {
                     assert bot.deal[exposed]==Bot.mask(game.hands.get(exposed));
                     if(game.turn==exposed)before--;
                 }
-                game.step();
+                if(game.humanTurn()){
+                    int card=game.legal().get(0),seat=game.turn;
+                    assert !game.playFromTouch((seat+2)%4,card);
+                    if(!game.playFromTouch(seat,card))throw new AssertionError();
+                }else if(!game.autoStep())throw new AssertionError();
                 assert before==game.hands.get(exposed).size();
             }
             assert game.openSeat()==-1;

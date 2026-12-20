@@ -77,7 +77,17 @@ final class Game implements Serializable {
     int controller(){return phase==Phase.PLAY&&turn==openSeat()?owner:turn;}
     boolean humanTurn(){return phase!=Phase.TRICK&&phase!=Phase.DONE&&controller()==0;}
     boolean partnerTurn(){return phase==Phase.PLAY&&humanTurn()&&turn==2;}
-    int topSeat(){return partnerTurn()?0:openSeat();}
+    // The timer must never choose a card for either human-controlled seat.
+    boolean autoStep(){
+        if(humanTurn()||phase==Phase.DONE)return false;
+        step();
+        return true;
+    }
+    boolean playFromTouch(int seat,int card){
+        if(phase!=Phase.PLAY||!humanTurn()||turn!=seat||!legal().contains(card))return false;
+        play(card);
+        return true;
+    }
     int power(int c){return c%13+(c/13==trump?30:c/13==table.get(0)/13?15:0);}
     int winner(){
         int w=0;

@@ -4,9 +4,9 @@ Tek cihazda botlarla Türkçe kart oyunu. Eşli İhaleli, İhaleli, Koz Maça ve
 
 ## Android
 
-0.6 sürümünde dikey masa, renkli kart atışları, dağıtım bazında skor tablosu ve masa ayarları bulunur. Maça başlamadan önce 4, 8 veya 12 dağıtım seçebilirsiniz.
+0.7 sürümünde dikey masa, renkli kart atışları, dağıtım bazında skor tablosu ve masa ayarları bulunur. Maça başlamadan önce 4, 8 veya 12 dağıtım seçebilirsiniz.
 
-Eşli İhaleli’de koz seçilince ihaleyi kazananın ortağının kalan kartları herkes için açılır. Üst şeride dokunarak kartları büyütebilirsiniz. İhaleyi alan iki eli de yönetir. Ortağınızın sırası geldiğinde onun eli alt sıraya geçer. İhaleyi ortağınız aldıysa sizin kartlarınızı o oynar. Ayarlarda oyun seslerini ve görsel efektleri ayrı ayrı kapatabilirsiniz.
+Eşli İhaleli’de koz seçilince ihaleyi kazananın ortağının kalan kartları herkes için açılır. Açık el kendi koltuğunda kalır. İhaleyi siz kazandıysanız ortağınızın sırası geldiğinde üstte aydınlanan kartlardan birini seçin. Rakiplerden biri kazandığında ortağının kartları kendi tarafında açılır. Açık elin üzerine veya kart seçimi sırasında Can’ın adına dokunarak eli inceleyebilirsiniz. İhaleyi ortağınız aldıysa sizin kartlarınızı o oynar. Ayarlarda oyun seslerini ve görsel efektleri ayrı ayrı kapatabilirsiniz.
 
 Varsayılan sıra soldaki oyuncu, sen, sağdaki oyuncu ve karşıdaki oyuncu şeklindedir. Yön ve dağıtım sayısı yeni maçta uygulanır. Bot zorluğu maç içinde de değiştirilebilir. Zor ve Çok zor seviyelerinde botlar kendi ellerini, açık kartları ve önceki hamlelerden çıkardıkları bilgileri kullanarak olası dağılımları değerlendirir. Gömmeli’de sadece ihaleyi alan bot kendi gömdüğü kartları bilir.
 
