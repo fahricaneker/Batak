@@ -14,6 +14,8 @@ final class Game implements Serializable {
     int mode,n,size,first,turn,owner,trump,bid,round;
     boolean broken;
     int[] calls,taken,total;
+    ArrayList<Integer> last=new ArrayList<>(), lastSeats=new ArrayList<>();
+    int lastWinner;
     ArrayList<ArrayList<Integer>> hands=new ArrayList<>();
     ArrayList<Integer> table=new ArrayList<>(), seats=new ArrayList<>(), kitty=new ArrayList<>(), selected=new ArrayList<>();
     Game(int m){
@@ -24,7 +26,7 @@ final class Game implements Serializable {
         first=turn=round++%n; owner=-1; trump=mode==2?0:-1;
         bid=0; broken=false; phase=Phase.BID;
         calls=new int[n]; Arrays.fill(calls,-1); taken=new int[n];
-        hands.clear(); kitty.clear(); selected.clear(); table.clear(); seats.clear();
+        last.clear();lastSeats.clear();hands.clear(); kitty.clear(); selected.clear(); table.clear(); seats.clear();
         for(int i=0;i<52;i++) kitty.add(i);
         Collections.shuffle(kitty);
         for(int p=0;p<n;p++){
@@ -88,7 +90,8 @@ final class Game implements Serializable {
         hands.get(turn).remove(Integer.valueOf(card)); table.add(card);seats.add(turn);
         if(card/13==trump)broken=true;
         if(table.size()==n){
-            turn=seats.get(winner()); taken[turn]++; phase=Phase.TRICK;
+            last=new ArrayList<>(table);lastSeats=new ArrayList<>(seats);
+            turn=lastWinner=seats.get(winner()); taken[turn]++; phase=Phase.TRICK;
         }else turn=(turn+1)%n;
     }
     int score(int i){

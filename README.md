@@ -4,6 +4,8 @@ Tek cihazda botlarla Türkçe kart oyunu. Eşli İhaleli, İhaleli, Koz Maça ve
 
 ## Android
 
+0.2 sürümünde yatay masa, sürükleyerek kart seçimi, son el görünümü ve masa ayarları bulunur. Maça başlamadan önce 4, 8 veya 12 dağıtım seçebilirsiniz.
+
 Ana uygulama Java ile yazıldı. Android 7 ve üstünde çalışmak üzere yapılandırıldı. Paket adı `com.fahricaneker.batak`. Oyun yerel çalışır ve ağ izni istemez. Ekran döndürülürse maçın durumu korunur. Uygulamayı kapatmak maçı sonlandırabilir.
 
 Android Studio ile `android` klasörünü açın. JDK 17, Android SDK 35 ve Gradle 8.9 ile proje kökünde derleme komutu aşağıdadır.
