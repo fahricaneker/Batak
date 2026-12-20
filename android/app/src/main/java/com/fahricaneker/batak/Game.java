@@ -17,6 +17,15 @@ final class Game implements Serializable {
     final ArrayList<int[]> history=new ArrayList<>();
     ArrayList<Integer> last=new ArrayList<>(), lastSeats=new ArrayList<>();
     int lastWinner;
+    static final class Trick implements Serializable {
+        private static final long serialVersionUID=1;
+        final ArrayList<Integer> cards,players;
+        final int winner;
+        Trick(Game g){
+            cards=g.last;players=g.lastSeats;winner=g.lastWinner;
+        }
+    }
+    final ArrayList<Trick> tricks=new ArrayList<>();
     ArrayList<ArrayList<Integer>> hands=new ArrayList<>();
     ArrayList<Integer> table=new ArrayList<>(), seats=new ArrayList<>(), kitty=new ArrayList<>(), selected=new ArrayList<>();
     static final String[] LEVELS={"Kolay","Normal","Zor","Çok zor"};
@@ -33,7 +42,7 @@ final class Game implements Serializable {
         first=turn=round==0?0:next(first); round++; seen=0; Arrays.fill(excluded,0); owner=-1; trump=mode==2?0:-1;
         bid=0; broken=false; phase=Phase.BID;
         calls=new int[n]; Arrays.fill(calls,-1); taken=new int[n];
-        last.clear();lastSeats.clear();hands.clear(); kitty.clear(); selected.clear(); table.clear(); seats.clear();
+        tricks.clear();last.clear();lastSeats.clear();hands.clear(); kitty.clear(); selected.clear(); table.clear(); seats.clear();
         for(int i=0;i<52;i++) kitty.add(i);
         Collections.shuffle(kitty,rng);
         for(int p=0;p<n;p++){
@@ -126,12 +135,13 @@ final class Game implements Serializable {
         if(card/13==trump)broken=true;
         if(table.size()==n){
             last=new ArrayList<>(table);lastSeats=new ArrayList<>(seats);
-            turn=lastWinner=seats.get(winner()); taken[turn]++; phase=Phase.TRICK;
+            turn=lastWinner=seats.get(winner()); taken[turn]++; tricks.add(new Trick(this));phase=Phase.TRICK;
         }else turn=next(turn);
     }
+    int count(int i){return taken[i]+(mode==0?taken[i+2]:0);}
+    int goal(int i){return mode==2?calls[i]:owner%total.length==i?bid:1;}
     int score(int i){
-        int count=taken[i]+(mode==0?taken[i+2]:0);
-        int goal=mode==2?calls[i]:owner%total.length==i?bid:1;
+        int count=count(i),goal=goal(i);
         return count>=goal?count:-goal;
     }
     int preferred(){

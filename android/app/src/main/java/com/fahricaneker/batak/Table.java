@@ -187,8 +187,9 @@ final class Table {
             hits.add(new Hit(x,y,206,191,0,200+i));
         }
         txt(LEVELS[difficulty]+" botlar     •     "+rounds+" dağıtım",250,836,18,PALE);
-        button(138,908,204,64,"Kurallar",INFO,false);
-        button(362,908,204,64,"Ayarlar",SETTINGS,true);
+        button(93,908,134,64,"Kurallar",INFO,false);
+        button(250,908,163,64,"İstatistikler",STATS,false);
+        button(407,908,134,64,"Ayarlar",SETTINGS,true);
         if(age<1800&&effects)star(128+241*clamp((age-500)/1100),234,1+11*(float)Math.sin(Math.PI*clamp((age-500)/1100)));
     }
     float seatX(int p){return p==0||p==2&&g.n==4?250:p==1?61:439;}
@@ -289,10 +290,105 @@ final class Table {
             box(0,0,3+i%4,11,1,palette[i%5]);a.pop();
         }
     }
+    static final int LEAVE=110,QUIT=111,PREV_PAGE=112,NEXT_PAGE=113,REVIEW=114,STATS=115;
+    int sheet,page;
+    float shine=1;
+    final int[][] stats=new int[4][3];
+    void record(Game game){
+        int[] row=stats[game.mode];
+        if(row[0]++==0||row[2]<game.total[0])row[2]=game.total[0];
+        if(leading(game))row[1]++;
+    }
+    static final String[][] GUIDE={
+        {"Kart oynama","Kart seçimi","Parmağını kartların üzerinde gezdir.","Oynamak için kartın üstünde bırak.","Vazgeçmek için boş alana kaydır.",
+        "Renk ve koz","İlk atılan renge uy. Yoksa koz at.","Mümkünse yerdeki kartı geç.","Koz kırılmadan başka rengin varsa","kozla başlayamazsın."},
+        {"Eşli ihale","Sen ve Can","İhale 8’den açılır. Koz seçilince","kazananın ortağı elini açar.","İki eli de ihaleyi alan yönetir.",
+        "Açık kartlar","Sen kazandıysan Can’ın sırası gelince","üstteki aydınlık kartlardan birini seç.","Can kazandıysa senin elini o oynar.","Rakibin açık eli kendi önünde kalır."},
+        {"Tekli masalar","İhaleli ve Gömmeli","İhaleli 5’ten, Gömmeli 8’den açılır.","Herkes pas derse ilk oyuncu alır.","Gömmeli’de 4 kart al, 4 kart göm.",
+        "Koz Maça","Herkes kendi hedefini belirler.","Koz her zaman maçadır.","İhale ve pas yoktur.","İlk hedefi söyleyen oyuna başlar."},
+        {"Puanlama","Hedefini tuttur","Hedefe ulaşırsan aldığın el kadar","puan kazanırsın. Batarsan hedefin","kadar puan kaybedersin.",
+        "Masayı takip et","İhaleyi alamayanın hedefi 1 eldir.","Eşli masada takımın elleri toplanır.","El geçmişinden kartları incele.","Skor tablosunda toplamları gör."}
+    };
+    int pages(){return sheet==RULES?GUIDE.length:sheet==REVIEW?g.tricks.size():1;}
+    void frame(float y,float w,float h){
+        int[] c=COLORS[panel==null?theme:panel[2]];
+        box(250,y+6,w,h,26,0x80000913);
+        a.rect(250,y,w,h,26,c[1],0xff081628);
+        a.rim(250,y,w-2,h-2,25,0xffe1b96f,2);
+        a.rim(250,y,w-12,h-12,21,0x55efcc8e,1);
+        if(shine<1&&effects){
+            float x=250+(shine-.5f)*(w-64);
+            star(x,y-h/2+2,12*(float)Math.sin(Math.PI*shine));
+        }
+        a.light(250,y-h/2+66,Math.min(126,w*.45f),fade(c[0],.38f));
+    }
+    void sheetView(){
+        hits.clear();
+        box(250,500,500,1000,0,0xd9030c16);
+        if(sheet==LEAVE){
+            frame(500,450,442);
+            back(220,369,-15,.74f);card(12,263,369,11,.74f,true,false);
+            title("Masadan ayrılıyor musun?",250,470,26,GOLD);
+            txt("Bu maçın puanları silinecek.",250,522,19,CREAM);
+            txt("Tamamlanan maçların kayıtları korunur.",250,557,16,PALE);
+            button(149,642,164,64,"Ayrıl",QUIT,false);
+            button(342,642,186,64,"Devam et",CLOSE_SCORES,true);
+            return;
+        }
+        frame(500,466,790);
+        txt(sheet==STATS?"KİŞİSEL KAYITLAR":sheet==RULES?"MASA KURALLARI":LABEL[g.mode],250,164,16,PALE);
+        title(sheet==RULES?GUIDE[page][0]:sheet==STATS?"İstatistikler":"El geçmişi",250,215,34,GOLD);
+        accent(250,259,310);
+        if(sheet==RULES){
+            String[] lines=GUIDE[page];
+            for(int k=0;k<2;k++){
+                int y=285+k*196;
+                box(250,y+91,410,182,19,0xa3061625);
+                txt(lines[1+k*4],250,y+30,21,GOLD);
+                for(int j=0;j<3+k;j++)txt(lines[2+k*4+j],250,y+67+29*j,17,CREAM);
+            }
+        }else if(sheet==STATS){
+            String[] names={"Masa","Maç","Lider","Rekor"};
+            int[] xs={134,252,326,408};
+            for(int i=0;i<4;i++)txt(names[i],xs[i],311,17,PALE);
+            int total=0,wins=0;
+            for(int i=0;i<4;i++){
+                int y=378+i*73;
+                box(250,y,413,63,15,0xb4071729);
+                txt(LABEL[i],xs[0],y,18,CREAM);
+                for(int j=0;j<3;j++)txt(j==2&&stats[i][0]==0?"—":""+stats[i][j],xs[j+1],y,20,j==2?GOLD:LIGHT);
+                total+=stats[i][0];wins+=stats[i][1];
+            }
+            txt(total==0?"İlk maçını bitir, rekorunu gör.":total+" maç   •   "+wins+" liderlik",250,688,21,GOLD);
+            txt("Ortak birincilikler liderliğe dahildir.",250,732,16,PALE);
+        }else{
+            Game.Trick tr=g.tricks.get(page);
+            txt("Dağıtım "+g.round+"     •     Koz  "+SUITS[g.trump],250,309,21,CREAM);
+            for(int i=0;i<g.n;i++){
+                int p=tr.players.get(i);
+                float x=250+(i-(g.n-1)*.5f)*104;
+                boolean win=p==tr.winner;
+                if(win){a.light(x,476,86,0x88ffd275);a.rim(x,476,98,141,13,GOLD,3);}
+                txt((i+1)+". "+NAMES[p],x,375,17,win?GOLD:PALE);
+                card(tr.cards.get(i),x,476,0,.94f,true,false);
+                if(win)star(x,564,11);
+            }
+            box(250,622,335,62,25,0x99061a28);
+            portrait(tr.winner,132,622,43,false);
+            txt(tr.winner==0?"Eli sen aldın":NAMES[tr.winner]+" eli aldı",276,622,21,GOLD);
+        }
+        if(sheet!=STATS){
+            if(page>0)button(112,729,124,56,"‹ Önceki",PREV_PAGE,false);
+            txt((page+1)+" / "+pages(),250,729,20,GOLD);
+            if(page+1<pages())button(388,729,124,56,"Sonraki ›",NEXT_PAGE,false);
+        }
+        button(250,826,284,62,panel!=null?"Ayarlara dön":g==null?"Menüye dön":g.phase==DONE?"Sonuca dön":"Masaya dön",CLOSE_SCORES,true);
+    }
     void draw(Game game,Art art){
         render(game,art);
         if(panel!=null)settingsPanel();
         if(showScores&&game!=null)scoreBoard();
+        if(sheet!=0)sheetView();
         if(showHand&&game!=null&&game.openSeat()>=0)handSheet();
     }
     void render(Game game,Art art){
@@ -308,8 +404,11 @@ final class Table {
         publicCards();
         box(84,155,128,59,20,0xe70b2030);
         a.rim(84,155,127,58,20,0xff617677,1);
-        txt(g.mode==0?"Takım puanı":"Puanın",84,143,15,PALE);
-        txt(""+g.total[0],84,167,22,GOLD);
+        if(!g.tricks.isEmpty())button(84,155,141,56,"El geçmişi",REVIEW,false);
+        else{
+            txt(g.mode==0?"Takım puanı":"Puanın",84,143,15,PALE);
+            txt(""+g.total[0],84,167,22,GOLD);
+        }
         button(408,155,151,56,"Skor tablosu",SCORE,false);
         boolean mine=g.humanTurn();
         if(!g.table.isEmpty()){
@@ -322,15 +421,26 @@ final class Table {
         }
         if(mine&&g.phase==BID)auction();
         else if(mine&&g.phase==TRUMP){
-            txt("Kozunu seç",250,315,26,CREAM);
+            frame(415,258,332);
+            txt("Kozunu seç",250,292,25,GOLD);
+            txt("İhale   •   "+g.bid+" el",250,326,17,PALE);
             for(int i=0;i<4;i++){
                 int x=203+i%2*94,y=396+i/2*97;
-                box(x,y,81,86,13,CREAM);txt(SUITS[i],x,y,48,i%2==1?RED:INK);
+                a.rect(x,y,81,86,13,LIGHT,0xffeadfc8);
+                txt(SUITS[i],x,y-11,43,i%2==1?RED:INK);
+                txt(new String[]{"Maça","Kupa","Sinek","Karo"}[i],x,y+24,15,INK);
                 hits.add(new Hit(x,y,81,86,0,320+i));
             }
         }else if(mine&&g.phase==BURY){
-            txt("Gömeceğin 4 kartı",250,356,22,CREAM);txt("seç",250,385,22,CREAM);
-            button(250,473,220,63,"Göm   "+g.selected.size()+" / 4",BURY_NOW,g.selected.size()==4);
+            frame(416,259,284);
+            txt("Dört kart göm",250,320,24,GOLD);
+            for(int i=0;i<4;i++){
+                int x=169+i*54;
+                if(i<g.selected.size())openCard(g.selected.get(i),x,398,48,66,false,true);
+                else a.rim(x,398,48,66,8,0x77d4ded5,2);
+            }
+            if(g.selected.size()==4)button(250,492,214,57,"Kartları göm",BURY_NOW,true);
+            else txt((4-g.selected.size())+" kart seç",250,492,21,PALE);
         }else if(g.table.isEmpty()){
             title(LABEL[g.mode],250,385,30,0x88ffffff);
             txt(g.partnerTurn()?"Üstten kart seç":mine?"İlk kartı sen at":NAMES[g.controller()]+" düşünüyor…",250,443,20,CREAM);
@@ -353,8 +463,16 @@ final class Table {
         txt(target<=0?"—":""+target,116,661,22,GOLD);
         if(g.trump>=0){box(250,649,45,46,7,LIGHT);txt(SUITS[g.trump],250,649,35,g.trump%2==1?RED:INK);}
         else txt("Koz  —",250,649,17,PALE);
-        int shown=0;
-        txt(NAMES[shown]+" • "+g.taken[shown]+" el",416,636,16,CREAM);txt(g.openSeat()==0?"Açık el":LEVELS[g.difficulty],416,661,15,GOLD);
+        if(g.phase==PLAY||g.phase==TRICK){
+            int count=g.count(0),goal=g.goal(0);
+            txt((g.mode==0?"Biz":"Sen")+"  "+count+" / "+goal,416,634,16,CREAM);
+            box(416,651,92,6,3,0xff3b5364);
+            float w=92*clamp((float)count/goal);
+            if(w>0)box(370+w/2,651,w,6,3,count>=goal?0xff72edbc:GOLD);
+            txt(count>=goal?"Hedef tamam":goal-count+" el kaldı",416,667,13,count>=goal?0xff72edbc:GOLD);
+        }else{
+            txt("Sen",416,636,16,CREAM);txt(LEVELS[g.difficulty],416,661,15,GOLD);
+        }
         hand(mine&&!g.partnerTurn());
     }
     void hand(boolean mine){
@@ -378,8 +496,11 @@ final class Table {
     }
     void auction(){
         int min=g.minimum(),len=g.size-min+1;
-        txt(g.mode==2?"Kaç el alırsın?":"İhale sende",250,280,23,CREAM);
         int cols=Math.min(4,len);
+        int rows=(len+cols-1)/cols+(g.mode==2?0:1);
+        frame(269+33*rows,263,105+66*rows);
+        txt(g.mode==2?"Kaç el alırsın?":"Teklifini seç",250,254,22,GOLD);
+        txt(g.mode==2?"Koz   ♠   Maça":g.owner<0?"Açılış   •   "+min+" el":NAMES[g.owner]+"   •   "+g.bid+" el",250,288,16,PALE);
         for(int i=0;i<len;i++){
             int row=i/cols, count=Math.min(cols,len-row*cols);
             float x=250+(i%cols-(count-1)*.5f)*62;
@@ -403,7 +524,8 @@ final class Table {
             txt("Toplam  "+g.total[i],378,y,19,GOLD);
         }
         button(250,795,316,68,end?"Yeni maç":"Sonraki dağıtım",NEXT,true);
-        button(250,897,249,59,"Skor tablosu",SCORE,false);
+        button(143,897,195,59,"Skor tablosu",SCORE,false);
+        if(!g.tricks.isEmpty())button(357,897,195,59,"El geçmişi",REVIEW,false);
         if(won)confetti();
     }
 
@@ -434,14 +556,10 @@ final class Table {
     void settingsPanel(){
         hits.clear();
         box(250,500,500,1000,0,0xc4040b13);
-        box(250,505,456,870,37,0x99010710);
-        a.rect(250,500,454,868,36,0xff183847,0xff071523);
-        a.rim(250,500,451,865,35,0xffd5a764,2);
-        a.rim(250,500,440,854,31,0x55e3b970,1);
-        a.light(250,138,176,0x551daf8f);
+        frame(500,454,868);
         a.oval(250,78,76,76,0xff05151e);
         a.oval(250,78,68,68,GOLD);
-        a.oval(250,78,60,60,0xff073b36);
+        a.oval(250,78,60,60,COLORS[panel[2]][1]);
         txt("♠",250,76,40,GOLD);star(275,56,9);
         title("Masa ayarları",250,148,33,CREAM);
         subhead("O Y U N",193);subhead("S E S   V E   E F E K T",595);
@@ -473,13 +591,12 @@ final class Table {
         box(250,500,500,1000,0,0x99040b12);
         int count=CHOICES[expanded].length;
         float h=count*67+96,y=POS[expanded]+31;
-        a.rect(250,y+h/2,390,h,22,0xff234655,0xff0a1d2c);
-        a.rim(250,y+h/2,389,h,22,0xffe6b96b,2);
+        frame(y+h/2,390,h);
         txt(FIELDS[expanded],250,y+39,23,GOLD);
         for(int j=0;j<count;j++){
             float cy=y+101+j*67;
             boolean selected=panel[expanded]==j;
-            box(250,cy,353,58,15,selected?0xff176450:0xff0d2635);
+            box(250,cy,353,58,15,selected?COLORS[panel[2]][1]:0xff0d2635);
             if(selected)a.rim(250,cy,352,57,15,0xff77d7b1,1);
             if(expanded==2)a.oval(109,cy,25,25,COLORS[j][0]);
             txt(CHOICES[expanded][j],250,cy,20,LIGHT);
@@ -494,8 +611,7 @@ final class Table {
         int p=g.openSeat();
         List<Integer> cards=g.hands.get(p);
         box(250,500,500,1000,0,0xd0030d18);
-        a.rect(250,500,466,696,34,0xff163d46,0xff081628);
-        a.rim(250,500,463,693,33,0xffebb865,2);
+        frame(500,466,696);
         portrait(p,250,216,78,false);
         title(NAMES[p]+" • Açık el",250,287,29,GOLD);
         txt("İhaleyi alan   •   "+NAMES[g.owner],250,326,18,PALE);
@@ -513,10 +629,7 @@ final class Table {
         int n=g.total.length,done=g.history.size();
         float rowH=rounds==12?37:rounds==8?49:65;
         float height=rounds*rowH+399,top=(1000-height)/2;
-        a.rect(250,500,466,height,34,0xff163d46,0xff081628);
-        a.rim(250,500,463,height-3,33,0xffebb865,2);
-        a.rim(250,500,452,height-14,29,0x55f7cc81,1);
-        a.light(250,top+75,148,0x3315e1a4);
+        frame(500,466,height);
         title("Skor tablosu",250,top+56,34,GOLD);
         txt(LABEL[g.mode]+"    •    "+done+" / "+rounds+" dağıtım",250,top+100,17,CREAM);
         float cell=351f/n,first=109+cell/2,y=top+155;

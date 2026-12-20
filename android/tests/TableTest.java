@@ -19,7 +19,24 @@ public class TableTest implements Table.Art {
     public static void main(String[] args){
         Table t=new Table();
         TableTest art=new TableTest();
+        t.draw(null,art);check(t,Table.STATS);
+        t.sheet=Table.STATS;t.draw(null,art);check(t,Table.CLOSE_SCORES);
+        assert t.hits.size()==1;
+        Game record=new Game(0);
+        record.total[0]=-4;t.record(record);
+        assert t.stats[0][2]==-4&&t.stats[0][1]==0;
+        record.total[0]=9;t.record(record);
+        assert t.stats[0][2]==9&&t.stats[0][1]==1&&t.stats[0][0]==2;
+        t.sheet=Table.LEAVE;t.draw(record,art);check(t,Table.QUIT);check(t,Table.CLOSE_SCORES);
+        assert t.hits.size()==2;
         t.openSettings(4,true);
+        t.sheet=Table.RULES;
+        for(t.page=0;t.page<t.pages();t.page++){
+            t.draw(null,art);check(t,Table.CLOSE_SCORES);
+            if(t.page>0)check(t,Table.PREV_PAGE);
+            if(t.page<t.pages()-1)check(t,Table.NEXT_PAGE);
+        }
+        t.sheet=0;
         for(int i=0;i<7;i++){
             t.draw(null,art);
             check(t,Table.FIELD+i);
@@ -94,7 +111,13 @@ public class TableTest implements Table.Art {
                 if(m==3){
                     t.draw(g,art);
                     for(int c:g.hands.get(0))check(t,c);
-                    check(t,Table.BURY_NOW);g.step();
+                    for(int j=0;j<4;j++){
+                        t.draw(g,art);
+                        for(Table.Hit hit:t.hits)assert hit.code!=Table.BURY_NOW;
+                        g.selected.add(g.hands.get(0).get(j));
+                    }
+                    t.draw(g,art);check(t,Table.BURY_NOW);g.bury();
+                    assert g.kitty.size()==4&&g.hands.get(0).size()==16;
                 }
                 if(m!=2){
                     t.draw(g,art);for(int s=0;s<4;s++)check(t,320+s);
@@ -107,7 +130,20 @@ public class TableTest implements Table.Art {
                     if(g.phase==TRICK)assert g.last.size()==g.n&&g.lastWinner==g.turn;
                     g.step();
                 }
-                t.draw(g,art);check(t,Table.NEXT);
+                t.draw(g,art);check(t,Table.NEXT);check(t,Table.REVIEW);
+                assert g.tricks.size()==g.size;
+                int[] totals=new int[g.n];
+                t.sheet=Table.REVIEW;
+                for(t.page=0;t.page<t.pages();t.page++){
+                    Game.Trick tr=g.tricks.get(t.page);
+                    assert tr.cards.size()==g.n&&tr.players.size()==g.n;
+                    totals[tr.winner]++;
+                    t.draw(g,art);check(t,Table.CLOSE_SCORES);
+                    if(t.page>0)check(t,Table.PREV_PAGE);
+                    if(t.page<t.pages()-1)check(t,Table.NEXT_PAGE);
+                }
+                assert java.util.Arrays.equals(totals,g.taken);
+                t.sheet=0;g.deal();assert g.tricks.isEmpty();
             }
         }
         for(int m=0;m<4;m++)for(int rounds:new int[]{4,8,12}){

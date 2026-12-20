@@ -8,7 +8,7 @@ import android.content.res.AssetFileDescriptor;
 import java.io.IOException;
 import java.io.InputStream;
 import android.view.*;
-import android.widget.*;
+
 import static com.fahricaneker.batak.Game.*;
 import static com.fahricaneker.batak.Game.Phase.*;
 import static com.fahricaneker.batak.Table.*;
@@ -20,7 +20,7 @@ public class MainActivity extends Activity {
     private final Handler clock=new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     private boolean running,paused,sound;
-    private long dealt,collect,change,shuffle,result;
+    private long opened,dealt,collect,change,shuffle,result;
     private SoundPool sounds;
     private final int[] clips=new int[5];
     private void loadSounds(){
@@ -52,7 +52,13 @@ public class MainActivity extends Activity {
                 game.autoStep();collect=0;
                 if(game.phase==DONE){
                     result=SystemClock.uptimeMillis();
-                    if(game.round==t.rounds&&Table.leading(game))playClip(4);
+                    if(game.round==t.rounds){
+                        t.record(game);
+                        SharedPreferences.Editor e=prefs.edit();
+                        for(int j=0;j<3;j++)e.putInt("stat"+game.mode+j,t.stats[game.mode][j]);
+                        e.apply();
+                        if(Table.leading(game))playClip(4);
+                    }
                 }
                 refresh();
             },t.effects?285:70);
@@ -68,6 +74,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         prefs=getSharedPreferences("table",MODE_PRIVATE);
+        for(int i=0;i<4;i++)for(int j=0;j<3;j++)t.stats[i][j]=prefs.getInt("stat"+i+j,0);
         t.theme=prefs.getInt("felt",0);t.fast=prefs.getBoolean("fast",false);
         sound=prefs.getBoolean("sound",true);t.rounds=prefs.getInt("rounds",4);
         t.difficulty=prefs.getInt("difficulty",1);
@@ -100,21 +107,17 @@ public class MainActivity extends Activity {
         t.originX=x;t.originY=y;dealt=SystemClock.uptimeMillis();
         playClip(2);
     }
-    private void popup(AlertDialog.Builder b){
-        stopClock();paused=true;
-        b.setOnDismissListener(d->{paused=t.panel!=null;refresh();});b.show();
-    }
-    private void message(String title,String body){
-        popup(new AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("Tamam",null));
+    private void showSheet(int sheet){
+        stopClock();paused=true;opened=SystemClock.uptimeMillis();t.sheet=sheet;
+        t.page=sheet==REVIEW?game.tricks.size()-1:0;
+        board.invalidate();
     }
     @Override public void onBackPressed(){
-        if(t.showScores||t.showHand){closeOverlay();return;}
+        if(t.sheet!=0||t.showScores||t.showHand){closeOverlay();return;}
         if(t.panel!=null){settingAction(t.expanded>=0?COLLAPSE:CANCEL);return;}
         if(game==null){super.onBackPressed();return;}
         if(game.phase==DONE&&game.round==t.rounds){game=null;refresh();return;}
-        popup(new AlertDialog.Builder(this).setTitle("Masadan ayrılmak istiyor musun?")
-            .setMessage("Bu maçın puanları silinecek.").setNegativeButton("Devam et",null)
-            .setPositiveButton("Ayrıl",(d,i)->game=null));
+        showSheet(LEAVE);
     }
     private Game newMatch(int mode){
         t.rounds=prefs.getInt("rounds",4);
@@ -122,9 +125,8 @@ public class MainActivity extends Activity {
         result.direction=t.direction;result.difficulty=t.difficulty;
         return result;
     }
-    private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
     private void settings(){
-        stopClock();paused=true;
+        stopClock();paused=true;opened=SystemClock.uptimeMillis();
         t.openSettings(prefs.getInt("rounds",4),sound);board.invalidate();
     }
     private void settingAction(int code){
@@ -133,7 +135,7 @@ public class MainActivity extends Activity {
             rules();return;
         }
         if(code!=APPLY&&code!=CANCEL){
-            t.editOption(code);playClip(0);board.invalidate();return;
+            t.editOption(code);if(t.expanded>=0)opened=SystemClock.uptimeMillis();playClip(0);board.invalidate();return;
         }
         if(code==APPLY){
             int[] v=t.panel;
@@ -147,35 +149,44 @@ public class MainActivity extends Activity {
         }
         t.panel=null;t.expanded=-1;paused=false;playClip(0);refresh();
     }
-    private void rules(){
-        message("Masa kuralları","Kartları parmağınla gezip seçtiğin kartın üzerinde bırak. Vazgeçmek için elinin üstüne doğru masaya kaydır.\n\nEşli İhaleli ve Gömmeli 8, İhaleli 5 ile açılır. Herkes pas geçerse ilk oyuncu taban sayıyı alır. Eşli’de Can ortağın. Koz seçilince ihaleyi alanın ortağının eli herkese açılır. Açık kartlara dokunarak büyütebilirsin. İhaleyi kazanan iki eli de sırası geldiğinde oynar. İhaleyi sen aldıysan Can’ın sırası geldiğinde üstteki aydınlık kartlardan birine dokun. Kendi kartların her zaman altta kalır. Botlar eşlerinin en yüksek teklifini artırmaz. Can ihaleyi alırsa senin kartlarını o oynar. Gömmeli’de ihaleyi alan 4 kapalı kartı alır, 4 kart gömer ve kozu seçer. Koz Maça’da herkes hedefini belirler.\n\nİlk renge uy. Yoksa koz at. Mümkünse yerdeki en güçlü kartı geç. Koz kırılmadan yalnızca elinde başka renk kalmadıysa kozla başlayabilirsin.\n\nHedefini tutturursan aldığın el kadar puan kazanırsın. Aksi halde hedefin kadar kaybedersin. İhaleyi alamayanların hedefi 1 eldir. Eşli’de takımın aldığı eller toplanır.");
-    }
+    private void rules(){showSheet(RULES);}
     private void closeOverlay(){
-        t.showScores=t.showHand=false;paused=false;playClip(0);refresh();
+        t.sheet=0;t.showScores=t.showHand=false;paused=t.panel!=null;playClip(0);refresh();
     }
     private void act(int code,float x,float y){
+        if(t.sheet!=0){
+            if(code==QUIT&&t.sheet==LEAVE){game=null;closeOverlay();}
+            else if(code==CLOSE_SCORES)closeOverlay();
+            else if(code==PREV_PAGE||code==NEXT_PAGE){
+                t.page=Math.max(0,Math.min(t.pages()-1,t.page+(code==PREV_PAGE?-1:1)));
+                playClip(0);board.invalidate();
+            }
+            return;
+        }
         if(t.showScores||t.showHand){if(code==CLOSE_SCORES)closeOverlay();return;}
         if(t.panel!=null){settingAction(code);return;}
         if(code<0||paused)return;
         if(code>=100)playClip(0);
         if(code==INFO){rules();return;}
+        if(code==STATS){showSheet(STATS);return;}
+        if(code==REVIEW&&game!=null&&!game.tricks.isEmpty()){showSheet(REVIEW);return;}
         if(code==SETTINGS){settings();return;}
         if(code==MENU){onBackPressed();return;}
         if(code>=200&&code<=203){game=newMatch(code-200);beginDeal();refresh();return;}
         Game g=game;
         if(g==null)return;
         if(code==OPEN_HAND&&g.openSeat()>=0){
-            stopClock();paused=true;t.showHand=true;board.invalidate();return;
+            stopClock();paused=true;opened=SystemClock.uptimeMillis();t.showHand=true;board.invalidate();return;
         }
         if(code==SCORE){
-            stopClock();paused=true;t.showScores=true;board.invalidate();return;
+            stopClock();paused=true;opened=SystemClock.uptimeMillis();t.showScores=true;board.invalidate();return;
         }
         if(code==NEXT&&g.phase==DONE){if(g.round>=t.rounds)game=newMatch(g.mode);else g.deal();beginDeal();}
         else if(!g.humanTurn())return;
         else if(code>=320&&g.phase==TRUMP)g.choose(code-320);
         else if(code>=300&&g.phase==BID)g.call(code-300);
         else if(code==BURY_NOW&&g.phase==BURY){
-            if(g.selected.size()!=4){Toast.makeText(this,"Dört kart seç",Toast.LENGTH_SHORT).show();return;}
+            if(g.selected.size()!=4)return;
             g.bury();
         }else if(code<52&&g.phase==BURY){
             if(!g.selected.remove(Integer.valueOf(code))&&g.selected.size()<4)g.selected.add(code);
@@ -243,8 +254,9 @@ public class MainActivity extends Activity {
             t.playAge=t.effects?now-dealt:5000;t.resultAge=t.effects?now-result:5000;
             t.flight=Table.travel(t.playAge,t.fast);
             t.arrive=collect==0||!t.effects?1:Math.max(.04f,1-(now-collect)/285f);
+            t.shine=paused&&t.effects?Table.clamp((now-opened)/520f):1;
             t.draw(game,this);c.restore();
-            if(running&&!paused&&t.effects&&(t.age<(game==null?1850:1100)||collect!=0||t.resultAge<2600))
+            if(running&&t.effects&&(paused?t.shine<1:t.age<(game==null?1850:1100)||collect!=0||t.resultAge<2600))
                 postInvalidateOnAnimation();
         }
         @Override public boolean onTouchEvent(MotionEvent e){
