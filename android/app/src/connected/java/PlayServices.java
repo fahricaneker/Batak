@@ -19,17 +19,28 @@ public final class PlayServices extends Services {
     FirebaseAuth auth;
     BillingClient billing;
     boolean premium,loading;
-    String domain;
+    String domain,webClient;
     public PlayServices(MainActivity a){
         super(a);
         domain=a.getString(R.string.relay_host);
         a.t.adsReady=!a.getString(R.string.reward_unit).isEmpty();
-        a.t.loginReady=!a.getString(R.string.web_client).isEmpty();
-        a.t.connected=a.t.loginReady&&!domain.isEmpty();
-        if(a.getString(R.string.web_client).isEmpty())return;
+        webClient=a.getString(R.string.web_client);
+        String key=a.getString(R.string.fb_key),project=a.getString(R.string.fb_project),appId=a.getString(R.string.fb_app);
+        // Locally signed packages may include their public Firebase client config after CI.
+        if(webClient.isEmpty()){
+            try(InputStream in=a.getAssets().open("firebase-client.properties")){
+                Properties cfg=new Properties();cfg.load(in);
+                webClient=cfg.getProperty("web","");
+                key=cfg.getProperty("key","");
+                project=cfg.getProperty("project","");
+                appId=cfg.getProperty("app","");
+            }catch(IOException ignored){return;}
+        }
+        if(webClient.isEmpty()||key.isEmpty()||project.isEmpty()||appId.isEmpty())return;
+        a.t.loginReady=true;
+        a.t.connected=!domain.isEmpty();
         if(FirebaseApp.getApps(a).isEmpty())FirebaseApp.initializeApp(a,new FirebaseOptions.Builder()
-            .setApiKey(a.getString(R.string.fb_key)).setProjectId(a.getString(R.string.fb_project))
-            .setApplicationId(a.getString(R.string.fb_app)).build());
+            .setApiKey(key).setProjectId(project).setApplicationId(appId).build());
         auth=FirebaseAuth.getInstance();account();
         billing=BillingClient.newBuilder(a).setListener((r,items)->{
             if(items!=null)for(Purchase p:items)verify(p);
@@ -48,7 +59,7 @@ public final class PlayServices extends Services {
     void login(){
         if(auth.getCurrentUser()!=null){auth.signOut();premium=false;account();return;}
         GetGoogleIdOption option=new GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false)
-            .setServerClientId(app.getString(R.string.web_client)).build();
+            .setServerClientId(webClient).build();
         CredentialManager.create(app).getCredentialAsync(app,new GetCredentialRequest.Builder().addCredentialOption(option).build(),
             null,app::runOnUiThread,new CredentialManagerCallback<GetCredentialResponse,GetCredentialException>(){
                 public void onError(GetCredentialException e){app.message("Google oturumu açılmadı.");}

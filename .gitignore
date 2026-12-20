@@ -11,3 +11,4 @@ local.properties
 *.keystore
 google-services.json
 .idea/
+firebase-client.properties
