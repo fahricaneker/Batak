@@ -1,0 +1,11 @@
+plugins { id 'application' }
+repositories { mavenCentral() }
+dependencies {
+    implementation 'com.google.firebase:firebase-admin:9.4.3'
+    implementation 'com.google.code.gson:gson:2.11.0'
+}
+sourceSets.main.java {
+    srcDir '../android/app/src/main/java'
+    include '**/Relay.java','**/Bot.java','**/Game.java','**/Room.java'
+}
+application { mainClass='com.fahricaneker.batak.Relay' }

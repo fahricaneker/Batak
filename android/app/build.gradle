@@ -6,7 +6,34 @@ android {
         applicationId 'com.fahricaneker.batak'
         minSdk 24
         targetSdk 36
-        versionCode 8
-        versionName '0.8'
+        versionCode 9
+        versionName '0.9'
+    }
+}
+
+if (project.hasProperty("connected")) {
+    android.sourceSets.main.java.srcDir 'src/connected/java'
+    android.sourceSets.main.manifest.srcFile 'src/connected/AndroidManifest.xml'
+    def config = file('google-services.json')
+    def json = config.exists() ? new groovy.json.JsonSlurper().parse(config) : null
+    def client = json?.client?.find { it.client_info.android_client_info.package_name == android.defaultConfig.applicationId }
+    def web = client?.oauth_client?.find { it.client_type == 3 }
+    android.defaultConfig {
+        manifestPlaceholders = [adsApp:project.findProperty('adsApp') ?: 'ca-app-pub-3940256099942544~3347511713']
+        resValue 'string','web_client',web?.client_id ?: ''
+        resValue 'string','fb_app',client?.client_info?.mobilesdk_app_id ?: ''
+        resValue 'string','fb_key',client?.api_key?.getAt(0)?.current_key ?: ''
+        resValue 'string','fb_project',json?.project_info?.project_id ?: ''
+        resValue 'string','relay_host',project.findProperty('relayHost') ?: ''
+        resValue 'string','reward_unit',project.findProperty('rewardUnit') ?: ''
+    }
+    dependencies {
+        implementation 'com.google.firebase:firebase-auth:23.2.1'
+        implementation 'androidx.credentials:credentials:1.3.0'
+        implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
+        implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+        implementation 'com.google.android.gms:play-services-ads:24.4.0'
+        implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
+        implementation 'com.android.billingclient:billing:8.0.0'
     }
 }

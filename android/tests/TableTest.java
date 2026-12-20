@@ -28,7 +28,7 @@ public class TableTest implements Table.Art {
         record.total[0]=9;t.record(record);
         assert t.stats[0][2]==9&&t.stats[0][1]==1&&t.stats[0][0]==2;
         t.sheet=Table.LEAVE;t.draw(record,art);check(t,Table.QUIT);check(t,Table.CLOSE_SCORES);
-        assert t.hits.size()==2;
+        assert t.hits.size()==3;check(t,Table.SAVE);
         t.openSettings(4,true);
         t.sheet=Table.RULES;
         for(t.page=0;t.page<t.pages();t.page++){

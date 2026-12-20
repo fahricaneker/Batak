@@ -25,6 +25,9 @@ final class Bot {
         value+=(g.rng.nextDouble()-.5)*new double[]{3.2,1.6,.9,.55}[g.difficulty];
         if(g.mode==2)return Math.max(1,Math.min(g.size,(int)Math.floor(value-.12)));
         if(g.mode==0&&g.owner>=0&&g.owner%2==g.turn%2)return 0;
+        // Ece avoids marginal contracts. Ada occasionally pushes a borderline hand.
+        if(g.turn==1)value-=.32;
+        if(g.turn==3&&value>=g.minimum()-1.3&&g.rng.nextDouble()<.24)value+=1.1;
         if(value<g.minimum()-.42)return 0;
         if(value<g.minimum()+.45&&g.rng.nextDouble()<.24)return 0;
         // A raise reveals little about the final ceiling of the hand.
@@ -40,7 +43,11 @@ final class Bot {
             if(c%13<low%13)low=c;
             if(c%13>high%13)high=c;
         }
-        if(g.difficulty<2)return g.table.isEmpty()?high:low;
+        if(g.difficulty<2){
+            if(g.table.isEmpty()&&g.turn==1&&high%13<11)return low;
+            if(g.table.isEmpty()&&g.turn==3)for(int c:moves)if(c/13==g.trump)return c;
+            return g.table.isEmpty()?high:low;
+        }
         return new Bot(g).search(moves,low);
     }
 

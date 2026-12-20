@@ -16,7 +16,142 @@ import static com.fahricaneker.batak.Table.*;
 public class MainActivity extends Activity {
     private Game game;
     private Board board;
-    private final Table t=new Table();
+    final Table t=new Table();
+    Link link;
+    Bitmap avatar;
+    long reacted;
+    Services services;
+    private void today(){
+        java.util.Calendar c=java.util.Calendar.getInstance();
+        t.club.today(c.get(java.util.Calendar.YEAR)*1000+c.get(java.util.Calendar.DAY_OF_YEAR));
+    }
+    void persist(){
+        android.util.AtomicFile file=new android.util.AtomicFile(new java.io.File(getFilesDir(),"club9"));
+        java.io.FileOutputStream f=null;
+        try{
+            java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+            t.club.save(bytes);f=file.startWrite();f.write(bytes.toByteArray());file.finishWrite(f);
+        }catch(IOException e){file.failWrite(f);t.note="Kayıt yapılamadı";}
+    }
+    private void snapshot(){
+        if(!t.online&&game!=null){
+            t.club.saved=game.phase==DONE&&game.round>=t.rounds?null:game;
+            t.club.savedFormat=t.club.format;t.club.savedRounds=t.rounds;
+        }
+        persist();
+    }
+    private void menu(){
+        if(link!=null){link.close();link=null;}
+        t.online=false;t.names=Game.NAMES;t.chat="";t.reaction="";
+        game=null;t.sheet=0;t.panel=null;t.showScores=t.showHand=false;paused=false;
+        t.fast=prefs.getBoolean("fast",false);t.difficulty=prefs.getInt("difficulty",1);
+        persist();refresh();
+    }
+    private void react(String s){t.reaction=s;reacted=SystemClock.uptimeMillis();board.invalidate();}
+    void message(String text){t.note=text;board.invalidate();}
+    private void prompt(int action,String title,String hint){
+        Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        android.widget.LinearLayout pane=new android.widget.LinearLayout(this);
+        pane.setOrientation(1);int unit=(int)(16*getResources().getDisplayMetrics().density);
+        pane.setPadding(unit,unit,unit,unit);
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+        bg.setColor(COLORS[t.theme][1]);bg.setCornerRadius(unit);bg.setStroke(3,GOLD);pane.setBackground(bg);
+        android.widget.TextView label=new android.widget.TextView(this);label.setText(title);label.setTextSize(20);label.setTextColor(GOLD);pane.addView(label);
+        android.widget.EditText edit=new android.widget.EditText(this);edit.setSingleLine();edit.setTextColor(CREAM);edit.setHintTextColor(PALE);
+        edit.setHint(hint);edit.setTextSize(16);edit.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(32)});pane.addView(edit);
+        android.widget.Button ok=new android.widget.Button(this);ok.setText("Tamam");ok.setTextColor(INK);ok.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GOLD));pane.addView(ok);
+        ok.setOnClickListener(v->{
+            String s=Room.clean(edit.getText().toString(),action==RENAME?10:action==CHAT?22:32);if(s.isEmpty())return;
+            d.dismiss();
+            if(action==RENAME){t.club.name=s;persist();board.invalidate();}
+            else if(action==CHAT){if(link!=null)link.send(-1,s);closeOverlay();}
+            else connect(action,s);
+        });
+        d.setContentView(pane);d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);d.show();
+        d.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.87f),-2);
+    }
+    @Override protected void onActivityResult(int req,int status,Intent data){
+        super.onActivityResult(req,status,data);
+        if(req!=PHOTO||status!=RESULT_OK||data==null||data.getData()==null)return;
+        try{
+            BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+            try(InputStream in=getContentResolver().openInputStream(data.getData())){BitmapFactory.decodeStream(in,null,o);}
+            if(o.outWidth<=0||o.outHeight<=0)throw new IOException();
+            while(Math.max(o.outWidth,o.outHeight)/Math.max(1,o.inSampleSize)>1024)o.inSampleSize=Math.max(1,o.inSampleSize)*2;
+            o.inJustDecodeBounds=false;
+            try(InputStream in=getContentResolver().openInputStream(data.getData());java.io.OutputStream dst=openFileOutput("avatar.jpg",0)){
+                Bitmap b=BitmapFactory.decodeStream(in,null,o);if(b==null)throw new IOException();
+                int n=Math.min(b.getWidth(),b.getHeight());
+                avatar=Bitmap.createScaledBitmap(Bitmap.createBitmap(b,(b.getWidth()-n)/2,(b.getHeight()-n)/2,n,n),256,256,true);
+                avatar.compress(Bitmap.CompressFormat.JPEG,92,dst);board.invalidate();
+            }
+        }catch(Exception e){message("Fotoğraf okunamadı.");}
+    }
+    void connect(int type,String value){
+        if(type==HOST||type==JOIN)startLink(type,value,"","");
+        else services.connect(type,value);
+    }
+    void startLink(int type,String value,String token,String domain){
+        if(t.sheet!=ONLINE)return;
+        t.roomInfo="Bağlanıyor…";t.chat="";showSheet(ROOM);
+        link=new Link(this);link.connect(type,value,token,domain);
+    }
+    void ranks(Link source,String[] rows){
+        if(link!=source)return;
+        link=null;t.ranking=rows;showSheet(TR);
+        if(rows.length==0)message("Henüz kayıt yok.");
+    }
+    void dropped(Link source){
+        if(source!=link)return;
+        menu();showSheet(ONLINE);message("Bağlantı kesildi. Masayı kontrol et.");
+    }
+    void receive(Link source,Room.ViewState v,String ip){
+        if(source!=link)return;
+        if(v.g==null){t.roomInfo=ip+"   #"+v.id;t.chat=v.count+" / 4 oyuncu";board.invalidate();return;}
+        if(!v.msg.isEmpty()){t.chat=v.msg;react(v.msg);}
+        if(source.version==v.seq)return;
+        source.version=v.seq;
+        if(!t.online){t.sheet=0;paused=false;t.online=true;t.rounds=1;beginDeal();t.chat="";}
+        if(v.g.table.size()>0&&(game==null||game.table.size()<v.g.table.size())){
+            int p=v.g.seats.get(v.g.seats.size()-1);
+            animate(p==1?61:p==3?439:250,p==0?823:p==2?234:380);
+        }
+        t.names=v.names;game=v.g;
+        if(t.showHand&&game.openSeat()<0){t.showHand=false;paused=false;}
+        if(game.phase==DONE){result=SystemClock.uptimeMillis();if(Table.leading(game))playClip(4);}
+        refresh();
+    }
+    private void clubAction(int code){
+        Club c=t.club;
+        if(code==CLOSE_SCORES){if(t.sheet==ROOM)menu();else closeOverlay();return;}
+        if(code==PHOTO){
+            Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+            try{startActivityForResult(pick,PHOTO);}catch(ActivityNotFoundException e){message("Dosya seçici bulunamadı.");}return;
+        }
+        if(code==RENAME){prompt(code,"Oyuncu adı","En fazla 10 karakter");return;}
+        if(code==JOIN){prompt(code,"Wi-Fi adresi ve kod","192.168.1.5 #123456");return;}
+        if(code==INVITE){prompt(code,"Davet kodu","6 haneli kod");return;}
+        if(code==CHAT){prompt(code,"Masaya mesaj","En fazla 22 karakter");return;}
+        if(code==HOST||code==RANDOM||code==RANK||code==PRIVATE){connect(code,"");return;}
+        if(code==GOOGLE||code==AD||code==BUYVIP||code==PACK){services.action(code);return;}
+        if(code>=SEND&&code<SEND+6){
+            String emoji=Club.EMOTES[code-SEND];
+            if(link!=null)link.send(-1,emoji);else react(c.name+"  "+emoji);
+            closeOverlay();return;
+        }
+        t.note="";
+        if(code>=CLAIM&&code<CLAIM+3){today();if(c.claim(code-CLAIM)){playClip(3);t.note="Ödül hesabına eklendi.";}}
+        if(code>=BUY&&code<BUY+6){
+            int item=code-BUY;
+            if(!c.buy(item))t.note="Bu ürün için altın yetersiz.";
+            else{
+                if(item>=4){t.theme=item-1;prefs.edit().putInt("felt",t.theme).apply();}
+                t.note=Club.ITEMS[item]+" seçildi.";playClip(3);
+            }
+        }
+        persist();board.invalidate();
+    }
+
     private final Handler clock=new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     private boolean running,paused,sound;
@@ -40,17 +175,19 @@ public class MainActivity extends Activity {
         shuffle=SystemClock.uptimeMillis();dealt=result=0;playClip(1);
     }
     @Override public void onDestroy(){
-        stopClock();if(sounds!=null)sounds.release();sounds=null;super.onDestroy();
+        if(link!=null)link.close();services.close();stopClock();if(sounds!=null)sounds.release();sounds=null;super.onDestroy();
     }
-    private int down=-1;
+    private int down=-1,pendingMode;
     private final Runnable step=()->{
         if(!running||paused||game==null)return;
         if(game.phase==TRICK){
             collect=SystemClock.uptimeMillis();
             board.invalidate();
             clock.postDelayed(()->{
-                game.autoStep();collect=0;
+                int winner=game.turn;game.autoStep();collect=0;
+                if(winner>0&&game.rng.nextInt(4)==0)react(NAMES[winner]+"  "+Club.EMOTES[game.rng.nextInt(6)]);
                 if(game.phase==DONE){
+                    today();t.club.finish(game,t.rounds);snapshot();
                     result=SystemClock.uptimeMillis();
                     if(game.round==t.rounds){
                         t.record(game);
@@ -74,14 +211,17 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         prefs=getSharedPreferences("table",MODE_PRIVATE);
+        try{t.club=Club.load(new android.util.AtomicFile(new java.io.File(getFilesDir(),"club9")).openRead());}catch(Exception ignored){}
+        avatar=BitmapFactory.decodeFile(getFileStreamPath("avatar.jpg").getPath());
         for(int i=0;i<4;i++)for(int j=0;j<3;j++)t.stats[i][j]=prefs.getInt("stat"+i+j,0);
         t.theme=prefs.getInt("felt",0);t.fast=prefs.getBoolean("fast",false);
         sound=prefs.getBoolean("sound",true);t.rounds=prefs.getInt("rounds",4);
         t.difficulty=prefs.getInt("difficulty",1);
         t.direction=prefs.getInt("direction",-1);
+        if(t.theme>=3&&!t.club.has(t.theme+1))t.theme=0;
         if(b!=null){game=(Game)b.getSerializable("match");t.rounds=b.getInt("currentRounds",t.rounds);}
         t.effects=prefs.getBoolean("effects",true);loadSounds();
-        board=new Board();setContentView(board);immersive();
+        board=new Board();setContentView(board);services=Services.create(this);immersive();
     }
     private void immersive(){
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|
@@ -89,13 +229,13 @@ public class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)immersive();}
-    @Override public void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("currentRounds",t.rounds);b.putSerializable("match",game);}
-    @Override public void onResume(){super.onResume();running=true;refresh();}
-    @Override public void onPause(){running=false;if(sounds!=null)sounds.autoPause();stopClock();super.onPause();}
+    @Override public void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("currentRounds",t.rounds);if(!t.online)b.putSerializable("match",game);}
+    @Override public void onResume(){super.onResume();running=true;today();refresh();}
+    @Override public void onPause(){running=false;snapshot();if(sounds!=null)sounds.autoPause();stopClock();super.onPause();}
     private void stopClock(){clock.removeCallbacksAndMessages(null);collect=0;t.hover=down=-1;}
     private void refresh(){
         change=SystemClock.uptimeMillis();stopClock();if(game==null)t.rounds=prefs.getInt("rounds",4);board.invalidate();
-        if(!running||paused||game==null||game.phase==DONE)return;
+        if(!running||paused||game==null||game.phase==DONE||t.online)return;
         if(game.phase==TRICK){
             if((game.turn==0||game.mode==0&&game.turn==2)&&SystemClock.uptimeMillis()-dealt<150)
                 clock.postDelayed(()->playClip(3),t.fast?235:315);
@@ -109,18 +249,23 @@ public class MainActivity extends Activity {
     }
     private void showSheet(int sheet){
         stopClock();paused=true;opened=SystemClock.uptimeMillis();t.sheet=sheet;
-        t.page=sheet==REVIEW?game.tricks.size()-1:0;
+        t.note="";t.page=sheet==REVIEW?game.tricks.size()-1:0;
         board.invalidate();
     }
     @Override public void onBackPressed(){
+        if(t.sheet==ROOM){menu();return;}
         if(t.sheet!=0||t.showScores||t.showHand){closeOverlay();return;}
         if(t.panel!=null){settingAction(t.expanded>=0?COLLAPSE:CANCEL);return;}
         if(game==null){super.onBackPressed();return;}
-        if(game.phase==DONE&&game.round==t.rounds){game=null;refresh();return;}
+        if(game.phase==DONE&&game.round==t.rounds){menu();return;}
         showSheet(LEAVE);
     }
     private Game newMatch(int mode){
         t.rounds=prefs.getInt("rounds",4);
+        t.fast=t.club.format==1||prefs.getBoolean("fast",false);
+        t.difficulty=t.club.format==2?3:prefs.getInt("difficulty",1);
+        if(t.club.format==1)t.rounds=1;
+        if(t.club.format==2)t.rounds=8;
         Game result=new Game(mode);
         result.direction=t.direction;result.difficulty=t.difficulty;
         return result;
@@ -140,7 +285,7 @@ public class MainActivity extends Activity {
         if(code==APPLY){
             int[] v=t.panel;
             t.difficulty=v[0];t.direction=v[1]==0?-1:1;
-            t.theme=v[2];t.fast=v[3]==1;sound=v[6]==1;t.effects=v[5]==1;
+            t.theme=t.themeIndex(v[2]);t.fast=v[3]==1;sound=v[6]==1;t.effects=v[5]==1;
             int count=(v[4]+1)*4;
             if(game==null)t.rounds=count;else game.difficulty=t.difficulty;
             prefs.edit().putBoolean("effects",t.effects).putInt("difficulty",t.difficulty).putInt("direction",t.direction)
@@ -154,8 +299,15 @@ public class MainActivity extends Activity {
         t.sheet=0;t.showScores=t.showHand=false;paused=t.panel!=null;playClip(0);refresh();
     }
     private void act(int code,float x,float y){
+        if(t.sheet==REPLACE){
+            if(code==QUIT){t.club.saved=null;game=newMatch(pendingMode);beginDeal();closeOverlay();}
+            else if(code==CLOSE_SCORES)closeOverlay();
+            return;
+        }
+        if(t.sheet>=PROFILE){if(code>=0)clubAction(code);return;}
         if(t.sheet!=0){
-            if(code==QUIT&&t.sheet==LEAVE){game=null;closeOverlay();}
+            if(code==SAVE&&t.sheet==LEAVE&&!t.online){snapshot();menu();}
+            else if(code==QUIT&&t.sheet==LEAVE){if(!t.online)t.club.saved=null;menu();}
             else if(code==CLOSE_SCORES)closeOverlay();
             else if(code==PREV_PAGE||code==NEXT_PAGE){
                 t.page=Math.max(0,Math.min(t.pages()-1,t.page+(code==PREV_PAGE?-1:1)));
@@ -167,12 +319,19 @@ public class MainActivity extends Activity {
         if(t.panel!=null){settingAction(code);return;}
         if(code<0||paused)return;
         if(code>=100)playClip(0);
+        if(code==PROFILE||code==STORE||code==DAILY||code==ONLINE||code==EMOJI){today();showSheet(code);return;}
+        if(code>=FORMAT&&code<FORMAT+3){t.club.format=code-FORMAT;board.invalidate();return;}
+        if(code==CONTINUE&&t.club.saved!=null){
+            game=t.club.saved;t.club.format=t.club.savedFormat;t.rounds=t.club.savedRounds;
+            t.difficulty=game.difficulty;t.fast=t.club.format==1||prefs.getBoolean("fast",false);
+            refresh();return;
+        }
         if(code==INFO){rules();return;}
         if(code==STATS){showSheet(STATS);return;}
         if(code==REVIEW&&game!=null&&!game.tricks.isEmpty()){showSheet(REVIEW);return;}
         if(code==SETTINGS){settings();return;}
         if(code==MENU){onBackPressed();return;}
-        if(code>=200&&code<=203){game=newMatch(code-200);beginDeal();refresh();return;}
+        if(code>=200&&code<=203){if(t.club.saved!=null){showSheet(REPLACE);pendingMode=code-200;return;}game=newMatch(code-200);beginDeal();refresh();return;}
         Game g=game;
         if(g==null)return;
         if(code==OPEN_HAND&&g.openSeat()>=0){
@@ -180,6 +339,11 @@ public class MainActivity extends Activity {
         }
         if(code==SCORE){
             stopClock();paused=true;opened=SystemClock.uptimeMillis();t.showScores=true;board.invalidate();return;
+        }
+        if(t.online){
+            if(code==NEXT&&g.phase==DONE)menu();
+            else if(g.humanTurn()&&link!=null)link.send(code,"");
+            return;
         }
         if(code==NEXT&&g.phase==DONE){if(g.round>=t.rounds)game=newMatch(g.mode);else g.deal();beginDeal();}
         else if(!g.humanTurn())return;
@@ -212,7 +376,17 @@ public class MainActivity extends Activity {
                 players=BitmapFactory.decodeStream(input,null,opts);
             }catch(IOException ignored){}
         }
+        public void tilt(float x,float y,float angle){
+            android.graphics.Camera camera=new android.graphics.Camera();Matrix m=new Matrix();
+            camera.rotateX(angle);camera.rotateY(-angle*.45f);camera.getMatrix(m);
+            m.preTranslate(-x,-y);m.postTranslate(x,y);canvas.concat(m);
+        }
         public void photo(int i,float x,float y,float d){
+            if(i==0&&avatar!=null){
+                rect.set(x-d/2,y-d/2,x+d/2,y+d/2);
+                clip.reset();clip.addCircle(x,y,d/2,Path.Direction.CW);
+                canvas.save();canvas.clipPath(clip);paint.setColor(Color.WHITE);canvas.drawBitmap(avatar,null,rect,paint);canvas.restore();return;
+            }
             if(players==null){text(NAMES[i].substring(0,1),x,y,d*.5f,CREAM,false);return;}
             int n=players.getWidth()/2,l=i%2*n,top=i/2*n;
             source.set(l,top,l+n,top+n);rect.set(x-d/2,y-d/2,x+d/2,y+d/2);
@@ -255,8 +429,9 @@ public class MainActivity extends Activity {
             t.flight=Table.travel(t.playAge,t.fast);
             t.arrive=collect==0||!t.effects?1:Math.max(.04f,1-(now-collect)/285f);
             t.shine=paused&&t.effects?Table.clamp((now-opened)/520f):1;
-            t.draw(game,this);c.restore();
-            if(running&&t.effects&&(paused?t.shine<1:t.age<(game==null?1850:1100)||collect!=0||t.resultAge<2600))
+            t.reactionAge=t.reaction.isEmpty()?5000:now-reacted;t.draw(game,this);c.restore();
+            if(running&&t.reactionAge<2500)postInvalidateOnAnimation();
+            else if(running&&t.effects&&(paused?t.shine<1:t.age<(game==null?1850:1100)||collect!=0||t.resultAge<2600))
                 postInvalidateOnAnimation();
         }
         @Override public boolean onTouchEvent(MotionEvent e){

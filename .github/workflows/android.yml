@@ -1,7 +1,7 @@
 name: Android APK
 on:
   push:
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['server/**', 'android/**', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,9 +16,10 @@ jobs:
           java-version: '17'
       - name: Test four game modes
         run: |
-          javac -encoding UTF-8 -d /tmp/batak-tests android/tests/*.java android/app/src/main/java/com/fahricaneker/batak/{Game,Table,Bot}.java
+          javac -encoding UTF-8 -d /tmp/batak-tests android/tests/*.java android/app/src/main/java/com/fahricaneker/batak/{Game,Table,Bot,Club,Room}.java
           java -ea -cp /tmp/batak-tests com.fahricaneker.batak.GameTest
           java -ea -cp /tmp/batak-tests com.fahricaneker.batak.TableTest
+          java -ea -cp /tmp/batak-tests com.fahricaneker.batak.RoomTest
           java -ea -cp /tmp/batak-tests com.fahricaneker.batak.BotTest
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -34,3 +35,16 @@ jobs:
           name: Batak-Unsigned-Bundle
           path: android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+  connected-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle -p server compileJava
+      - run: gradle -p android -Pconnected :app:compileDebugJavaWithJavac
