@@ -72,6 +72,11 @@ final class Game implements Serializable {
     int openSeat(){
         return mode==0&&owner>=0&&(phase==Phase.PLAY||phase==Phase.TRICK)?(owner+2)%4:-1;
     }
+    // The winning bidder controls the exposed seat, but tricks stay with the playing seat.
+    int controller(){return phase==Phase.PLAY&&turn==openSeat()?owner:turn;}
+    boolean humanTurn(){return phase!=Phase.TRICK&&phase!=Phase.DONE&&controller()==0;}
+    boolean partnerTurn(){return phase==Phase.PLAY&&humanTurn()&&turn==2;}
+    int topSeat(){return partnerTurn()?0:openSeat();}
     int power(int c){return c%13+(c/13==trump?30:c/13==table.get(0)/13?15:0);}
     int winner(){
         int w=0;

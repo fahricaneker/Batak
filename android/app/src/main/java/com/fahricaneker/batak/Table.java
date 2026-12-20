@@ -63,7 +63,7 @@ final class Table {
         a.rect(x,y,w,h,r,accent?0xffffedac:0xff284457,accent?0xffe29c35:0xff0b192b);
         a.rim(x,y,w-2,h-2,r,accent?0xffffe6a0:0x8ebdccca,1.3f);
         box(x,y-h/2+2,w-2*r,1,1,0x33ffffff);
-        txt(s,x,y-1,code>=300?22:18,accent?0xff432709:CREAM);
+        txt(s,x,y-1,code>=300&&code<400?22:18,accent?0xff432709:CREAM);
         hits.add(new Hit(x,y,w,h,0,code));
     }
     void felt(){
@@ -204,12 +204,12 @@ final class Table {
         txt(info,x,y+24,16,PALE);
     }
     void publicCards(){
-        int p=g.openSeat();
+        int p=g.topSeat();
         if(p<0)return;
         List<Integer> h=g.hands.get(p);
         box(250,251,451,73,18,0xe4081929);
         a.rim(250,251,449,71,18,0xffb4925d,1.3f);
-        txt("AÇIK",65,240,14,GOLD);txt(NAMES[p],65,263,17,LIGHT);
+        txt(g.partnerTurn()?"SENİN":"AÇIK",65,240,14,GOLD);txt(g.partnerTurn()?"ELİN":NAMES[p],65,263,17,LIGHT);
         float step=Math.min(36,331f/Math.max(1,h.size()-1));
         if(h.isEmpty())txt("Kart kalmadı",282,251,17,PALE);
         for(int i=0;i<h.size();i++){
@@ -246,6 +246,10 @@ final class Table {
         }
     }
     void draw(Game game,Art art){
+        render(game,art);
+        if(panel!=null)settingsPanel();
+    }
+    void render(Game game,Art art){
         a=art;g=game;hits.clear();felt();
         if(g==null){menu();return;}
         button(80,65,100,56,"‹ Menü",MENU,false);
@@ -258,7 +262,7 @@ final class Table {
         publicCards();
         button(88,155,112,53,"Puanlar",SCORE,false);
         button(412,155,112,53,"Son el",LAST,false);
-        boolean mine=g.turn==0&&g.phase!=TRICK;
+        boolean mine=g.humanTurn();
         if(!g.table.isEmpty()){
             for(int i=0;i<g.table.size();i++){
                 int p=g.seats.get(i);
@@ -289,10 +293,10 @@ final class Table {
             button(250,473,220,63,"Göm   "+g.selected.size()+" / 4",BURY_NOW,g.selected.size()==4);
         }else if(g.table.isEmpty()){
             title(LABEL[g.mode],250,385,30,0x88ffffff);
-            txt(mine?"İlk kartı sen at":NAMES[g.turn]+" düşünüyor…",250,443,20,CREAM);
+            txt(g.partnerTurn()?"Can için kart seç":mine?"İlk kartı sen at":NAMES[g.controller()]+" düşünüyor…",250,443,20,CREAM);
         }
         if(g.phase==PLAY||g.phase==TRICK){
-            String s=g.phase==TRICK?(g.turn==0?"Eli aldın":NAMES[g.turn]+" aldı"):mine?"Sıra sende":NAMES[g.turn]+" oynuyor";
+            String s=g.phase==TRICK?(g.turn==0?"Eli aldın":NAMES[g.turn]+" aldı"):g.partnerTurn()?"Can için kart seç":mine?"Sıra sende":g.turn!=g.controller()?NAMES[g.controller()]+" • "+(g.turn==0?"senin elin":NAMES[g.turn]+" eli"):NAMES[g.turn]+" oynuyor";
             boolean gold=mine||g.phase==TRICK;
             if(gold)a.light(250,585,87,0x48ffca55);
             a.rect(250,586,211,41,21,gold?0xffffedb4:0xff1e3942,gold?0xfff1b14b:DARK);
@@ -301,18 +305,19 @@ final class Table {
         }
         a.rect(250,649,449,69,21,0xff20374a,0xff091526);
         a.rim(250,649,447,67,21,0xffad8c59,1.4f);
-        portrait(0,342,649,40,g.turn==0);
+        portrait(g.partnerTurn()?2:0,342,649,40,g.humanTurn());
         box(190,649,1,37,1,0x66ffffff);box(307,649,1,37,1,0x66ffffff);
         int target=g.mode==2?g.calls[0]:g.bid;
         txt(g.mode==2?"Hedefin":g.owner<0?"İhale":"İhale • "+NAMES[g.owner],116,636,15,PALE);
         txt(target<=0?"—":""+target,116,661,22,GOLD);
         if(g.trump>=0){box(250,649,45,46,7,LIGHT);txt(SUITS[g.trump],250,649,35,g.trump%2==1?RED:INK);}
         else txt("Koz  —",250,649,17,PALE);
-        txt("Sen • "+g.taken[0]+" el",416,636,16,CREAM);txt(LEVELS[g.difficulty],416,661,15,GOLD);
+        int shown=g.partnerTurn()?2:0;
+        txt(NAMES[shown]+" • "+g.taken[shown]+" el",416,636,16,CREAM);txt(g.partnerTurn()?"Açık el":LEVELS[g.difficulty],416,661,15,GOLD);
         hand(mine);
     }
     void hand(boolean mine){
-        List<Integer> h=g.hands.get(0),legal=mine&&g.phase==PLAY?g.legal():Collections.emptyList();
+        List<Integer> h=g.hands.get(g.partnerTurn()?2:0),legal=mine&&g.phase==PLAY?g.legal():Collections.emptyList();
         int split=h.size()>7?(h.size()+1)/2:h.size();
         for(int i=0;i<h.size();i++){
             int c=h.get(i),count=i<split?split:h.size()-split;
@@ -358,5 +363,86 @@ final class Table {
         }
         button(250,795,316,68,end?"Yeni maç":"Sonraki dağıtım",NEXT,true);
         if(won)confetti();
+    }
+
+    static final int CANCEL=410, APPLY=411, RULES=412, COLLAPSE=413, FIELD=420, PICK=440;
+    static final String[] FIELDS={"Bot zorluğu","Oyun yönü","Masa rengi","Oyun hızı","Dağıtım","Görsel efektler","Oyun sesleri"};
+    static final String[][] CHOICES={LEVELS,{"Soldan sağa","Sağdan sola"},{"Zümrüt","Gece mavisi","Bordo"},
+        {"Normal","Hızlı"},{"4 dağıtım","8 dağıtım","12 dağıtım"},{"Kapalı","Açık"},{"Kapalı","Açık"}};
+    static final int[] POS={248,318,458,528,388,649,722};
+    int[] panel;
+    int expanded=-1;
+    void openSettings(int count,boolean sound){
+        expanded=-1;
+        panel=new int[]{difficulty,direction<0?0:1,theme,fast?1:0,count/4-1,effects?1:0,sound?1:0};
+    }
+    void editOption(int code){
+        if(code==COLLAPSE){expanded=-1;return;}
+        if(code>=FIELD&&code<FIELD+FIELDS.length){
+            int index=code-FIELD;
+            if(index>=5)panel[index]=1-panel[index];else expanded=index;
+        }else if(expanded>=0&&code>=PICK&&code<PICK+CHOICES[expanded].length){
+            panel[expanded]=code-PICK;expanded=-1;
+        }
+    }
+    void subhead(String text,int y){
+        txt(text,250,y,15,GOLD);
+        box(104,y,79,1,0,0x70edbd71);box(396,y,79,1,0,0x70edbd71);
+    }
+    void settingsPanel(){
+        hits.clear();
+        box(250,500,500,1000,0,0xc4040b13);
+        box(250,505,456,870,37,0x99010710);
+        a.rect(250,500,454,868,36,0xff183847,0xff071523);
+        a.rim(250,500,451,865,35,0xffd5a764,2);
+        a.rim(250,500,440,854,31,0x55e3b970,1);
+        a.light(250,138,176,0x551daf8f);
+        a.oval(250,78,76,76,0xff05151e);
+        a.oval(250,78,68,68,GOLD);
+        a.oval(250,78,60,60,0xff073b36);
+        txt("♠",250,76,40,GOLD);star(275,56,9);
+        title("Masa ayarları",250,148,33,CREAM);
+        subhead("O Y U N",193);subhead("S E S   V E   E F E K T",595);
+        for(int i=0;i<FIELDS.length;i++){
+            int y=POS[i],value=panel[i];
+            box(250,y,391,62,16,0xff0a2130);
+            a.rim(250,y,390,61,16,0xff30515c,1);
+            a.oval(79,y,8,8,(i%2==0)?GOLD:0xff74d9bd);
+            a.text(FIELDS[i]+(g!=null&&(i==1||i==4)?" *":""),165,y,17,CREAM,false);
+            if(i<5){
+                a.rect(351,y,176,51,13,0xff234958,0xff142e3f);
+                if(i==2)a.oval(283,y,17,17,COLORS[value][0]);
+                txt(CHOICES[i][value],i==2?350:340,y,17,LIGHT);
+                txt("▾",419,y,20,GOLD);
+            }else{
+                box(392,y,77,37,19,value==1?0xff168769:0xff394e5e);
+                a.oval(value==1?412:372,y,29,29,value==1?0xffffdf94:0xffc6d0d3);
+                txt(CHOICES[i][value],309,y,16,value==1?0xff9fecd3:PALE);
+            }
+            hits.add(new Hit(250,y,391,66,0,FIELD+i));
+        }
+        if(g!=null)txt("* Sonraki maçta uygulanır",250,784,16,PALE);
+        else accent(250,786,197);
+        button(116,864,122,62,"Kurallar",RULES,false);
+        button(241,864,104,62,"İptal",CANCEL,false);
+        button(375,864,143,62,"Uygula",APPLY,true);
+        if(expanded<0)return;
+        hits.clear();hits.add(new Hit(250,500,500,1000,0,COLLAPSE));
+        box(250,500,500,1000,0,0x99040b12);
+        int count=CHOICES[expanded].length;
+        float h=count*67+96,y=POS[expanded]+31;
+        a.rect(250,y+h/2,390,h,22,0xff234655,0xff0a1d2c);
+        a.rim(250,y+h/2,389,h,22,0xffe6b96b,2);
+        txt(FIELDS[expanded],250,y+39,23,GOLD);
+        for(int j=0;j<count;j++){
+            float cy=y+101+j*67;
+            boolean selected=panel[expanded]==j;
+            box(250,cy,353,58,15,selected?0xff176450:0xff0d2635);
+            if(selected)a.rim(250,cy,352,57,15,0xff77d7b1,1);
+            if(expanded==2)a.oval(109,cy,25,25,COLORS[j][0]);
+            txt(CHOICES[expanded][j],250,cy,20,LIGHT);
+            if(selected)txt("✓",394,cy,24,GOLD);
+            hits.add(new Hit(250,cy,353,62,0,PICK+j));
+        }
     }
 }
