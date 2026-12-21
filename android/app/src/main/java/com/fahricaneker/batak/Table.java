@@ -661,15 +661,25 @@ final class Table {
                 hits.add(new Hit(x,y,81,86,0,320+i));
             }
         }else if(mine&&g.phase==BURY){
-            frame(416,259,284);
-            txt("Dört kart göm",250,320,24,GOLD);
+            frame(397,266,364);
+            txt("Yerden gelenler",250,246,22,GOLD);
+            int pos=0;
+            for(int c:g.hands.get(0)){
+                if((g.received&(1L<<c))==0)continue;
+                int x=169+54*pos++;
+                openCard(c,x,301,48,66,false,true);
+                if(g.selected.contains(c))a.rim(x,301,48,66,6,GOLD,3);
+                hits.add(new Hit(x,301,51,69,0,c));
+            }
+            if(pos==0)txt("Önceki kayıt",250,301,17,PALE);
+            txt("Gömülecekler  •  "+g.selected.size()+"/4",250,375,20,CREAM);
             for(int i=0;i<4;i++){
                 int x=169+i*54;
-                if(i<g.selected.size())openCard(g.selected.get(i),x,398,48,66,false,true);
-                else a.rim(x,398,48,66,8,0x77d4ded5,2);
+                if(i<g.selected.size())openCard(g.selected.get(i),x,431,48,66,true,true);
+                else a.rim(x,431,48,66,8,0x77d4ded5,2);
             }
-            if(g.selected.size()==4)button(250,492,214,57,"Kartları göm",BURY_NOW,true);
-            else txt((4-g.selected.size())+" kart seç",250,492,21,PALE);
+            if(g.selected.size()==4)button(250,524,214,57,"Kartları göm",BURY_NOW,true);
+            else txt((4-g.selected.size())+" kart seç",250,524,21,PALE);
         }else if(g.table.isEmpty()){
             title(LABEL[g.mode],250,385,30,0x88ffffff);
             txt(g.partnerTurn()?"Üstten kart seç":mine?"İlk kartı sen at":names[g.controller()]+" düşünüyor…",250,443,20,CREAM);
@@ -720,6 +730,10 @@ final class Table {
             if(f<.62f)back(cx,cy,-48*(1-f),.55f+f);
             else card(c,cx,cy,offset*.024f-48*(1-f),.5f+.51f*f,enabled||g.phase!=PLAY||g.partnerTurn()||g.openSeat()==0,up);
             if(f<.95f)continue;
+            if(mine&&g.phase==BURY&&(g.received&(1L<<c))!=0){
+                box(cx-26,cy-64,37,18,6,GOLD);
+                txt("YENİ",cx-26,cy-64,12,INK);
+            }
             hits.add(new Hit(250+offset,y+(up?7:0),93,up?145:131,offset*.024f,enabled?c:g.openSeat()==0?OPEN_HAND:-1));
         }
     }

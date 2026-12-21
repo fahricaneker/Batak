@@ -3,6 +3,14 @@ import java.util.*;
 import static com.fahricaneker.batak.Game.Phase.*;
 public class GameTest {
     public static void main(String[] args){
+        Game bury=new Game(3);
+        List<Integer> incoming=new ArrayList<>(bury.kitty);
+        bury.call(16);
+        assert bury.phase==BURY && Long.bitCount(bury.received)==4;
+        for(int c:incoming)assert (bury.received&(1L<<c))!=0;
+        bury.selected.addAll(bury.hands.get(0).subList(0,4));
+        bury.bury();
+        assert bury.received==0 && bury.hands.get(0).size()==16;
         for(int mode=0;mode<4;mode++){
             for(int k=0;k<250;k++){
                 Game g=new Game(mode);

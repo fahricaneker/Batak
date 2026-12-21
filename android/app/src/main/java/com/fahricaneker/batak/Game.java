@@ -31,7 +31,7 @@ final class Game implements Serializable {
     static final String[] LEVELS={"Kolay","Normal","Zor","Çok zor"};
     int difficulty=1, direction=-1;
     Random rng=new Random();
-    long seen;
+    long seen, received;
     long[] excluded=new long[4];
     int next(int p){return (p+direction+n)%n;}
     Game(int m){
@@ -39,7 +39,7 @@ final class Game implements Serializable {
         total=new int[m==0?2:n]; deal();
     }
     void deal(){
-        first=turn=round==0?0:next(first); round++; seen=0; Arrays.fill(excluded,0); owner=-1; trump=mode==2?0:-1;
+        first=turn=round==0?0:next(first); round++; received=0; seen=0; Arrays.fill(excluded,0); owner=-1; trump=mode==2?0:-1;
         bid=0; broken=false; phase=Phase.BID;
         calls=new int[n]; Arrays.fill(calls,-1); taken=new int[n];
         tricks.clear();last.clear();lastSeats.clear();hands.clear(); kitty.clear(); selected.clear(); table.clear(); seats.clear();
@@ -66,6 +66,7 @@ final class Game implements Serializable {
             if(owner<0){owner=first;bid=minimum();}
             turn=owner;
             if(mode==3){
+                for(int c:kitty)received|=1L<<c;
                 hands.get(turn).addAll(kitty); kitty.clear();
                 Collections.sort(hands.get(turn)); phase=Phase.BURY;
             }else phase=Phase.TRUMP;
@@ -73,7 +74,7 @@ final class Game implements Serializable {
     }
     void bury(){
         if(phase!=Phase.BURY||new HashSet<>(selected).size()!=4||selected.size()!=4||!hands.get(turn).containsAll(selected))throw new IllegalArgumentException();
-        kitty.addAll(selected); hands.get(turn).removeAll(selected); selected.clear();phase=Phase.TRUMP;
+        received=0; kitty.addAll(selected); hands.get(turn).removeAll(selected); selected.clear();phase=Phase.TRUMP;
     }
     void choose(int s){
         if(phase!=Phase.TRUMP||s<0||s>3)throw new IllegalArgumentException();
