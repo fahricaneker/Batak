@@ -178,7 +178,7 @@ public class Web implements Table.Art {
   }
   game=g;
   if(t.showHand&&g.openSeat()<0)t.showHand=false;
-  if(g.phase==DONE){g.total=new int[]{g.score(0),g.score(1)};g.history.add(g.total.clone());if(fresh)finish();}
+  if(g.phase==DONE&&fresh)finish();
  }
  int handle(int op,int a,int b,String s){
   switch(op){
