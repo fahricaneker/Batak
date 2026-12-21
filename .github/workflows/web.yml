@@ -1,7 +1,7 @@
 name: Browser engine
 on:
   push:
-    paths: ['web/**', '.github/workflows/web.yml', 'android/app/src/main/java/**']
+    paths: ['web/**', '.github/workflows/web.yml', 'android/app/src/main/java/**', 'android/app/build.gradle']
 permissions:
   contents: read
 jobs:
