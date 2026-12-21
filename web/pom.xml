@@ -1,0 +1,13 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.fahricaneker</groupId><artifactId>batak-browser</artifactId><version>1</version>
+  <properties><maven.compiler.source>17</maven.compiler.source><maven.compiler.target>17</maven.compiler.target><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding><teavm>0.12.3</teavm></properties>
+  <dependencies>
+    <dependency><groupId>org.teavm</groupId><artifactId>teavm-classlib</artifactId><version>${teavm}</version></dependency>
+    <dependency><groupId>org.teavm</groupId><artifactId>teavm-jso</artifactId><version>${teavm}</version></dependency>
+  </dependencies>
+  <build><plugins><plugin><groupId>org.teavm</groupId><artifactId>teavm-maven-plugin</artifactId><version>${teavm}</version>
+  <executions><execution><phase>package</phase><goals><goal>compile</goal></goals><configuration>
+  <mainClass>com.fahricaneker.batak.Web</mainClass><targetType>JAVASCRIPT</targetType><optimizationLevel>SIMPLE</optimizationLevel>
+  </configuration></execution></executions></plugin></plugins></build>
+</project>
