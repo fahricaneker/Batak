@@ -197,9 +197,9 @@ final class Table {
         }
     }
     static final int GUEST=580, FACEBOOK=581, SALONS=582, HALL=590;
-    static final String[] HALLS={"Sahil","Konak","Saray"};
+    static final String[] HALLS={"Eşli","İhaleli","Koz Maça","Gömmeli"};
     int hall;
-    final int[] freeSeats=new int[3],openTables=new int[3];
+    final int[] freeSeats=new int[4],openTables=new int[4];
     boolean entry,guest,facebookReady,countsLoaded;
     String hallName(){return HALLS[hall];}
     void timber(float x,float y,float w,float h){
@@ -247,7 +247,7 @@ final class Table {
         hits.add(new Hit(158,86,280,129,0,PROFILE));
         button(383,61,151,51,"♦ "+club.coins+"  +",STORE,true);
         txt("Profilim  ›",382,113,16,CREAM);hits.add(new Hit(383,114,151,46,0,PROFILE));
-        glowButton(250,205,449,72,"Online oyna   •   Salon seç  ›",SALONS,0xff24ac78,0xff086451,CREAM);
+        glowButton(250,205,449,72,"Online oyna   •   Oyun seç  ›",SALONS,0xff24ac78,0xff086451,CREAM);
         for(int i=0;i<3;i++)button(99+151*i,293,143,54,FORMATS[i],FORMAT+i,club.format==i);
         txt(club.format==2?"Eleme   •   2 + 2 + 4 dağıtım   •   Çok zor":club.format==1?"Botlarla tek dağıtım   •   Hızlı":"Botlarla   •   "+rounds+" dağıtım   •   "+LEVELS[difficulty],250,350,17,CREAM);
         int[] hi={0xff22935d,0xffb85c2f,0xff317dbb,0xff8a508b};
@@ -318,7 +318,7 @@ final class Table {
     Desk waiting=new Desk("",0,1);
     ArrayList<Desk> desks=new ArrayList<>();
     boolean configure(int k){
-        if(k==PUBLIC||k==PRIVATE){roomType=k;roomMode=0;roomRounds=4;sheet=SETUP;return true;}
+        if(k==PUBLIC||k==PRIVATE){roomType=k;roomMode=hall;roomRounds=4;sheet=SETUP;return true;}
         if(sheet==SETUP&&k>=MODE_PICK&&k<MODE_PICK+4){roomMode=k-MODE_PICK;return true;}
         if(sheet==SETUP&&k>=LIMIT_PICK&&k<LIMIT_PICK+4){roomRounds=LENGTHS[k-LIMIT_PICK];return true;}
         if(sheet==BROWSE&&(k==LEFT_PAGE||k==RIGHT_PAGE)){offset=Math.max(0,Math.min((desks.size()-1)/2*2,offset+(k==LEFT_PAGE?-2:2)));return true;}
@@ -327,7 +327,7 @@ final class Table {
     }
     void setup(){
         title(roomType==PUBLIC?"Açık masa kur":"Özel masa kur",250,139,32,GOLD);
-        txt(roomType==PUBLIC?"Salondaki herkes katılabilir":"Sadece oda koduyla veya davetle",250,191,17,PALE);
+        txt(roomType==PUBLIC?"Herkes katılabilir":"Sadece oda koduyla veya davetle",250,191,17,PALE);
         for(int i=0;i<4;i++){
             int x=148+204*(i%2),y=301+125*(i/2);
             boolean on=i==roomMode;
@@ -367,7 +367,7 @@ final class Table {
             miniature(new Desk("",0,4),345);
             box(250,345,170,59,14,0xff104d40);
             txt("Masa bekleniyor",250,345,18,PALE);
-            txt("Bu salonda açık masa yok.",250,522,20,CREAM);
+            txt("Bu türde açık masa yok.",250,522,20,CREAM);
             txt("İlk masayı sen kur.",250,560,18,GOLD);
         }
         for(int k=0;k<2&&offset+k<desks.size();k++){
@@ -383,23 +383,39 @@ final class Table {
         button(341,860,203,58,"+ Masa kur",PUBLIC,true);
     }
     void salons(){
-        timber(250,500,463,900);
-        title("Salon seç",250,109,33,CREAM);
-        txt("4 oyun türü   •   3 veya 4 kişilik masalar",250,161,18,GOLD);
-        for(int i=0;i<3;i++){
-            float y=266+i*147;
-            a.rect(250,y,395,129,18,new int[]{0xff218961,0xff346ea7,0xff985132}[i],new int[]{0xff0b473b,0xff142743,0xff502219}[i]);
-            a.rim(250,y,394,128,18,0xffe4b568,1.5f);
-            txt(new String[]{"♣","♦","♠"}[i],99,y,49,GOLD);
-            title(HALLS[i],250,y-23,26,LIGHT);
-            txt(countsLoaded?openTables[i]+" masa   •   "+freeSeats[i]+" boş yer":"Masa seç veya kur",250,y+19,16,CREAM);
-            txt("›",405,y,38,GOLD);
-            hits.add(new Hit(250,y,395,129,0,HALL+i));
+        a.rect(250,500,500,1000,0,0xff0c3034,0xff06111f);
+        a.light(250,280,422,0x70208c72);
+        a.rim(250,500,474,965,29,0x99e6bf7a,1.5f);
+        txt("♦   D Ö R T   M A S A   ♦",250,64,15,GOLD);
+        title("Online oyun",250,111,36,CREAM);
+        accent(250,154,240);
+        int[] hi={0xff167458,0xffa24035,0xff285d9c,0xff75478f};
+        int[] lo={0xff07352d,0xff491622,0xff0b2146,0xff2e173f};
+        String[] detail={"2 × 2   •   Takımlı","4 kişi   •   5’ten","4 kişi   •   Sabit koz","3 kişi   •   4 kapalı"};
+        int[][] faces={{23,24,25},{36,37,38},{10,11,12},{49,50,51}};
+        for(int i=0;i<4;i++){
+            float x=141+218*(i%2),y=296+255*(i/2);
+            box(x,y+6,203,239,21,0xaa020a11);
+            a.rect(x,y,203,239,21,hi[i],lo[i]);
+            a.rim(x,y,201,237,20,0xffe5b86a,1.8f);
+            a.rim(x,y,192,228,17,0x50ffe3ab,1);
+            a.light(x,y-53,85,0x71ffdb7e);
+            for(int k=-1;k<=1;k++){
+                if(i==3&&k<1)deckBack(x+k*28,y-56+4*k*k,k*17,.63f,3);
+                else card(faces[i][k+1],x+k*28,y-56+4*k*k,k*17,.63f,true,false);
+            }
+            star(x-73,y-70,6);star(x+72,y-35,4);
+            title(HALLS[i],x,y+15,26,CREAM);
+            txt(detail[i],x,y+45,16,0xffe0ede6);
+            box(x,y+83,178,42,13,0x73020918);
+            String count=countsLoaded&&openTables[i]>0?openTables[i]+" masa • "+freeSeats[i]+" boş":"Masalara git";
+            txt(count+"  ›",x,y+82,16,GOLD);
+            hits.add(new Hit(x,y,203,239,0,HALL+i));
         }
-        button(250,693,394,62,"Oda koduyla katıl",INVITE,true);
-        button(250,775,394,58,"Arkadaşlarım ve davetler",FRIENDS,false);
-        txt(note,250,833,15,GOLD);
-        button(250,887,261,56,"Menüye dön",CLOSE_SCORES,false);
+        glowButton(250,730,415,65,"Oda koduyla katıl",INVITE,0xffffeaac,0xffe3a039,0xff442406);
+        button(250,812,415,66,"Arkadaşlarım ve davetler",FRIENDS,false);
+        txt(note,250,871,15,GOLD);
+        button(250,918,217,53,"‹  Menüye dön",CLOSE_SCORES,false);
     }
     void hub(){
         hits.clear();box(250,500,500,1000,0,0xdb020913);
@@ -408,7 +424,7 @@ final class Table {
         frame(500,467,874);
         if(sheet==SETUP){setup();return;}
         if(sheet==BROWSE){browse();return;}
-        String title=sheet==PROFILE?"Oyuncu profili":sheet==DAILY?"Günlük ödüller":sheet==STORE?"Mağaza":sheet==ONLINE?hallName()+" Salonu":sheet==ROOM?cloudRoom?roomLabel:"Wi-Fi masası":sheet==TR?"Türkiye sıralaması":"Masa sohbeti";
+        String title=sheet==PROFILE?"Oyuncu profili":sheet==DAILY?"Günlük ödüller":sheet==STORE?"Mağaza":sheet==ONLINE?hallName()+" Masaları":sheet==ROOM?cloudRoom?roomLabel:"Wi-Fi masası":sheet==TR?"Türkiye sıralaması":"Masa sohbeti";
         title(title,250,134,31,GOLD);accent(250,181,320);
         if(sheet==DAILY){
             txt("Bakiyen   ♦ "+club.coins+" altın",250,228,22,GOLD);
@@ -440,7 +456,7 @@ final class Table {
                 if(account.isEmpty())button(250,235,367,60,"Google ile giriş yap",GOOGLE,true);
                 else if(!playerId.isEmpty())button(250,235,366,55,"Kodum   "+playerId+"   •   Kopyala",COPY_ID,false);
                 else txt("Oyuncu kodu alınıyor…",250,233,17,PALE);
-                txt("Hızlı eşleşme   •   Eşli, 1 dağıtım",250,303,18,PALE);
+                txt("Hızlı eşleşme   •   1 dağıtım",250,303,18,PALE);
                 button(250,366,392,70,"Hemen eşleş",RANDOM,true);
                 button(250,451,392,67,"Açık odaları gör",LOBBY,false);
                 button(149,536,189,66,"Açık oda kur",PUBLIC,false);
@@ -450,8 +466,8 @@ final class Table {
                 if(returnCode.isEmpty())accent(250,687,265);
                 else button(250,684,377,52,"Masaya dön   •   "+returnCode,RETURN_ROOM,true);
             }else txt("Yerel ağda eşli oyun",250,351,24,GOLD);
-            button(149,743,189,53,"Wi-Fi kur",HOST,false);
-            button(351,743,189,53,"Wi-Fi katıl",JOIN,false);
+            if(!internet||hall==0){button(149,743,189,53,"Wi-Fi kur",HOST,false);
+            button(351,743,189,53,"Wi-Fi katıl",JOIN,false);}else txt(DESC[hall],250,744,18,GOLD);
         }else if(sheet==ROOM){
             if(cloudRoom&&roomInfo.matches("[0-9]{8}")){
                 button(250,244,377,63,"Oda   "+roomInfo+"   •   Kopyala",COPY_ID,false);
@@ -488,7 +504,7 @@ final class Table {
             else txt("Tepkini seç",250,618,19,PALE);
         }
         txt(note,250,810,note.length()>35?14:16,GOLD);
-        button(250,875,260,61,sheet==ROOM?"Masadan ayrıl":sheet==ONLINE?"Salonlara dön":g==null?"Menüye dön":"Masaya dön",CLOSE_SCORES,false);
+        button(250,875,260,61,sheet==ROOM?"Masadan ayrıl":sheet==ONLINE?"Oyun türlerine dön":g==null?"Menüye dön":"Masaya dön",CLOSE_SCORES,false);
     }
     float seatX(int p){return p==0||p==2&&g.n==4?250:p==1?61:439;}
     float seatY(int p){return p==0?800:p==2&&g.n==4?171:p==g.openSeat()?255:g.partnerTurn()&&g.hands.get(2).size()>7?429:382;}

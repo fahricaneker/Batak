@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
         if(code==SIT||code==SIT+1){String id=t.desks.get(t.offset+code-SIT).id;showSheet(ONLINE);connect(INVITE,id);return;}
         Club c=t.club;
         if(code==CLOSE_SCORES){if(t.sheet==ROOM)menu();else if(t.sheet==ONLINE)showSheet(SALONS);else closeOverlay();return;}
-        if(code>=HALL&&code<HALL+3){t.hall=code-HALL;showSheet(ONLINE);return;}
+        if(code>=HALL&&code<HALL+4){t.hall=code-HALL;showSheet(ONLINE);return;}
         if(t.sheet==ROOM&&code>=FILL&&code<=LEVEL+3&&link!=null){link.lobbyAction(code);return;}
         if(code==RETURN_ROOM){connect(INVITE,t.returnCode);return;}
         if(code==PHOTO){

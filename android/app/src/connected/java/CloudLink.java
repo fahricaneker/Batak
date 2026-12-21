@@ -87,15 +87,17 @@ final class CloudLink extends Link {
     void take(boolean quick,int attempts){
         table.child("meta").get().addOnSuccessListener(d->{
             if(!active())return;
-            Desk settings=Social.desk(d);mode=settings.mode;rounds=settings.rounds;
+            Desk settings=Social.desk(d);
+            if(quick&&(!d.exists()||settings.mode!=mode||settings.rounds!=1||!Boolean.TRUE.equals(d.child("quick").getValue()))){create(true);return;}
+            mode=settings.mode;rounds=settings.rounds;
             pub=Boolean.TRUE.equals(d.child("public").getValue());
-            if(pub)app.t.hall=social.hall(d);
+            app.t.hall=mode;
             if(d.child("started").exists()&&d.child("roster").exists()){
                 for(int i=1;i<cap();i++)if(uid.equals(str(d.child("roster/"+i)))){
                     seat=i;started=true;attach();return;
                 }
             }
-            if(quick&&!Boolean.TRUE.equals(d.child("quick").getValue())){create(true);return;}
+
             int free=0;
             for(int i=1;i<cap();i++)if(!d.child("slots/"+i).exists()){free=i;break;}
             if(!d.exists()||d.child("started").exists()||free==0||attempts>3||quick&&!pub){

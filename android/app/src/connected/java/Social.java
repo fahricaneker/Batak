@@ -57,20 +57,39 @@ final class Social {
         TextView v=new TextView(app);v.setText(label);v.setTextColor(color);v.setTextSize(size);
         v.setPadding(dp(5),dp(8),dp(5),dp(8));v.setGravity(Gravity.CENTER);pane.addView(v);
     }
-    void button(String label,Runnable go){
-        Button b=new Button(app);b.setText(label);b.setAllCaps(false);b.setTextColor(CREAM);b.setTextSize(16);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff245265));b.setOnClickListener(v->{hide();go.run();});pane.addView(b);
+    GradientDrawable tile(int a,int b,int edge,int r){
+        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{a,b});
+        bg.setStroke(dp(1),edge);bg.setCornerRadius(dp(r));return bg;
     }
+    TextView label(String value,int size,int color){
+        TextView t=new TextView(app);t.setText(value);t.setTextSize(size);t.setTextColor(color);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);t.setGravity(Gravity.CENTER);return t;
+    }
+    TextView chip(String value,boolean gold,Runnable go){
+        TextView t=label(value,15,gold?0xff402307:CREAM);
+        t.setBackground(gold?tile(0xffffefb5,0xffe4a239,0xffffd977,14):tile(0xff25465a,0xff102337,0xff527286,14));
+        t.setPadding(dp(9),0,dp(9),0);t.setMinHeight(dp(46));
+        t.setOnClickListener(v->{hide();go.run();});return t;
+    }
+    LinearLayout row(){
+        LinearLayout r=new LinearLayout(app);r.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(10);
+        pane.addView(r,lp);return r;
+    }
+    LinearLayout.LayoutParams flexible(){return new LinearLayout.LayoutParams(0,-2,1);}
+    void button(String value,Runnable go){row().addView(chip(value,true,go),flexible());}
     Dialog panel(String title){
         hide();dialog=new Dialog(app);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         ScrollView scroll=new ScrollView(app);
         pane=new LinearLayout(app);pane.setOrientation(LinearLayout.VERTICAL);
-        pane.setPadding(dp(15),dp(18),dp(15),dp(18));
-        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{COLORS[app.t.theme][1],DARK});
-        bg.setStroke(dp(2),GOLD);bg.setCornerRadius(dp(19));scroll.setBackground(bg);scroll.addView(pane);
+        pane.setPadding(dp(14),dp(8),dp(14),dp(18));
+        scroll.setBackground(tile(0xff0c403b,0xff071425,0xffdeb871,22));scroll.addView(pane);
         dialog.setContentView(scroll);dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        dialog.show();dialog.getWindow().setLayout((int)(app.getResources().getDisplayMetrics().widthPixels*.9),-2);
-        text(title,GOLD,22);button("‹ Geri",()->{});return dialog;
+        LinearLayout bar=row();
+        TextView head=label(title,23,GOLD);head.setTypeface(android.graphics.Typeface.SERIF,1);head.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        bar.addView(head,flexible());TextView close=chip("×",false,()->{});close.setContentDescription("Kapat");close.setTextSize(23);bar.addView(close,dp(45),dp(45));
+        dialog.show();dialog.getWindow().setLayout((int)(app.getResources().getDisplayMetrics().widthPixels*.94),-2);
+        return dialog;
     }
     static int number(DataSnapshot row,String key){
         Object o=row.child(key).getValue();return o instanceof Number?((Number)o).intValue():0;
@@ -85,9 +104,9 @@ final class Social {
         }
         return d;
     }
-    void friend(String peer,String name,String info){
-        LinearLayout line=new LinearLayout(app);line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setPadding(dp(6),dp(12),dp(6),dp(6));
+    LinearLayout friend(String peer,String name,String info){
+        LinearLayout line=row();line.setBackground(tile(0xff173949,0xff0d2336,0xff3d6164,16));
+        line.setPadding(dp(10),dp(12),dp(10),dp(12));
         android.graphics.Bitmap img=app.portraits();
         if(img!=null){
             int i=peer.hashCode()&3,n=img.getWidth()/2;
@@ -95,19 +114,21 @@ final class Social {
             face.setImageBitmap(android.graphics.Bitmap.createBitmap(img,i%2*n,i/2*n,n,n));
             GradientDrawable circle=new GradientDrawable();circle.setShape(GradientDrawable.OVAL);circle.setColor(GOLD);
             face.setBackground(circle);face.setClipToOutline(true);
-            line.addView(face,dp(52),dp(52));
+            FrameLayout ring=new FrameLayout(app);ring.setBackground(tile(GOLD,0xffb77533,GOLD,28));
+            ring.addView(face,new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.CENTER));
+            line.addView(ring,dp(52),dp(52));
         }
         LinearLayout detail=new LinearLayout(app);detail.setOrientation(LinearLayout.VERTICAL);
         detail.setPadding(dp(13),0,0,0);
         for(String value:new String[]{name,info}){
-            TextView label=new TextView(app);label.setText(value);label.setTextSize(value==name?19:14);
+            TextView label=new TextView(app);label.setText(value);label.setTextSize(value==name?18:13);label.setSingleLine();label.setEllipsize(android.text.TextUtils.TruncateAt.END);
             label.setTextColor(value==name?GOLD:PALE);detail.addView(label);
         }
-        line.addView(detail);pane.addView(line);
+        line.addView(detail,flexible());return line;
     }
     int hall(DataSnapshot row){
-        Long h=row.child("hall").getValue() instanceof Long?(Long)row.child("hall").getValue():null;
-        return h==null||h<0||h>=HALLS.length?0:h.intValue();
+        int m=number(row,"mode");
+        return m<0||m>=HALLS.length?0:m;
     }
     void halls(){
         app.t.countsLoaded=false;
@@ -116,6 +137,7 @@ final class Social {
             if(!current(uid))return;
             Arrays.fill(app.t.openTables,0);Arrays.fill(app.t.freeSeats,0);
             for(DataSnapshot r:d.getChildren()){
+                if(uid.equals(str(r.child("host"))))continue;
                 int i=hall(r);Object slots=r.child("free").getValue();
                 app.t.openTables[i]++;
                 if(slots instanceof Long)app.t.freeSeats[i]+=Math.max(0,Math.min(3,((Long)slots).intValue()));
@@ -126,7 +148,7 @@ final class Social {
             }
             app.t.countsLoaded=true;
             if(app.t.sheet==SALONS)app.message("");
-        }).addOnFailureListener(e->{if(app.t.sheet==SALONS)app.message("Salon bilgileri alınamadı.");});
+        }).addOnFailureListener(e->{if(app.t.sheet==SALONS)app.message("Masa bilgileri alınamadı.");});
     }
     void action(int type,String value){
         if(!current(uid)){app.message("Bağlantı bekleniyor. Tekrar dene.");return;}
@@ -163,7 +185,8 @@ final class Social {
             else app.message("Devam eden masa  •  "+background.id);
             return;
         }
-        CloudLink link=new CloudLink(this);app.link=link;link.quick=fast;link.mode=fast?0:app.t.roomMode;link.rounds=fast?1:app.t.roomRounds;
+        CloudLink link=new CloudLink(this);app.link=link;link.quick=fast;link.mode=fast?app.t.hall:app.t.roomMode;link.rounds=fast?1:app.t.roomRounds;
+        if(code.isEmpty())app.t.hall=link.mode;
         app.t.seconds=-1;app.t.botLevel=app.t.difficulty;app.t.partners=true;app.t.inviteReady=false;
         app.t.cloudRoom=true;app.t.roomLabel="Online masa";app.t.roomInfo="Bağlanıyor…";app.t.chat="";
         app.showSheet(ROOM);
@@ -192,45 +215,68 @@ final class Social {
     }
     void friends(boolean invite){
         Dialog active=panel(invite?"Odaya davet et":"Arkadaşlarım");
-        text("Kodum  •  "+app.t.playerId,CREAM,17);
-        if(!invite)button("＋ Kodla arkadaş ekle",()->app.prompt(ADD_FRIEND,"Oyuncu kodu","10 haneli kod"));
-        button("Listeyi yenile",()->friends(invite));
+        LinearLayout codeRow=row();codeRow.setBackground(tile(0xff0a2c2f,0xff061e29,0xff457069,17));
+        codeRow.setPadding(dp(13),dp(12),dp(10),dp(12));
+        LinearLayout codeText=new LinearLayout(app);codeText.setOrientation(LinearLayout.VERTICAL);
+        TextView hint=label("OYUNCU KODUM",11,PALE);hint.setGravity(Gravity.START);codeText.addView(hint);
+        TextView number=label(app.t.playerId,20,CREAM);number.setGravity(Gravity.START);codeText.addView(number);
+        codeRow.addView(codeText,flexible());
+        TextView copy=chip("Kopyala",false,()->{});
+        copy.setOnClickListener(v->{
+            android.content.ClipboardManager cb=(android.content.ClipboardManager)app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            cb.setPrimaryClip(android.content.ClipData.newPlainText("Batak",app.t.playerId));copy.setText("Kopyalandı");
+        });codeRow.addView(copy);
+        LinearLayout tools=row();
+        if(!invite){
+            tools.addView(chip("＋  Arkadaş ekle",true,()->app.prompt(ADD_FRIEND,"Oyuncu kodu","10 haneli kod")),flexible());
+            tools.addView(new View(app),dp(9),1);
+        }
+        tools.addView(chip("↻  Yenile",false,()->friends(invite)),invite?flexible():new LinearLayout.LayoutParams(dp(98),-2));
         if(!invite)db.child("invites/"+uid).get().addOnSuccessListener(rows->{
             if(active!=dialog)return;
             for(DataSnapshot r:rows.getChildren()){
                 String code=str(r);
                 db.child("players/"+r.getKey()+"/name").get().addOnSuccessListener(n->{
                     if(active!=dialog)return;
-                    friend(r.getKey(),str(n),"Masa daveti");button("Davete katıl  #"+code,()->{r.getRef().removeValue();start(code,false);});
-                    button("Daveti sil",()->r.getRef().removeValue());
+                    LinearLayout line=friend(r.getKey(),str(n),"Davet • "+code);
+                    line.addView(chip("Katıl",true,()->{r.getRef().removeValue();start(code,false);}));
+                    line.addView(chip("×",false,()->r.getRef().removeValue()));
                 });
             }
         });
         db.child("contacts/"+uid).get().addOnSuccessListener(rows->{
             if(active!=dialog)return;
-            if(!rows.exists())text("Henüz arkadaşın yok.",PALE,16);
+            int count=0,requests=0;
+            for(DataSnapshot x:rows.getChildren())if("friend".equals(str(x)))count++;else requests++;
+            text("Arkadaşlar  "+count+(invite?"":"     •     İstekler  "+requests),PALE,14);
+            if(count==0&&(invite||requests==0))text("Henüz arkadaşın yok.",PALE,16);
             for(DataSnapshot r:rows.getChildren()){
                 String peer=r.getKey();boolean friend=str(r).equals("friend");
                 if(invite&&!friend)continue;
                 db.child("players/"+peer).get().addOnSuccessListener(n->{
                     if(active!=dialog)return;
                     String label=str(n.child("name"))+"   •   "+str(n.child("code"));
-                    friend(peer,str(n.child("name")),(friend?"Arkadaş • ":"İstek • ")+str(n.child("code")));
+                    LinearLayout line=friend(peer,str(n.child("name")),friend?str(n.child("code")):"Arkadaşlık isteği");
                     if(invite){
-                        button("Davet et",()->{
+                        line.addView(chip("Davet et",true,()->{
                             if(app.link instanceof CloudLink&&app.t.sheet==ROOM)
                                 db.child("invites/"+peer+"/"+uid).setValue(app.t.roomInfo)
                                 .addOnSuccessListener(v->app.message("Davet gönderildi."))
                                 .addOnFailureListener(e->app.message("Davet gönderilemedi."));
+                        }));
+                    }else if(friend){
+                        TextView more=chip("•••",false,()->{
+                            panel("Arkadaş profili");text(label,CREAM,17);
+                            button("Arkadaşlıktan çıkar",()->{
+                                panel("Arkadaşı çıkar?");text(label,CREAM,17);
+                                button("Çıkar",()->change(peer,false));button("Vazgeç",()->friends(false));
+                            });
+                            button("‹  Arkadaşlarıma dön",()->friends(false));
                         });
+                        more.setContentDescription("Arkadaş seçenekleri");line.addView(more,dp(48),dp(46));
                     }else{
-
-                        if(!friend)button("Kabul et",()->change(peer,true));
-                        button(friend?"Arkadaşlıktan çıkar":"Reddet",()->{
-                            if(!friend){change(peer,false);return;}
-                            panel("Arkadaşlıktan çıkarılsın mı?");
-                            text(label,CREAM,17);button("Çıkar",()->change(peer,false));
-                        });
+                        line.addView(chip("Kabul",true,()->change(peer,true)));
+                        TextView no=chip("×",false,()->change(peer,false));no.setContentDescription("Reddet");line.addView(no,dp(42),dp(46));
                     }
                 });
             }

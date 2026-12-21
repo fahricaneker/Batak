@@ -26,7 +26,15 @@ public class TableTest implements Table.Art {
         assert t.hits.size()==3;t.entry=false;
         t.draw(null,art);check(t,Table.SALONS);
         t.sheet=Table.SALONS;t.draw(null,art);check(t,Table.CLOSE_SCORES);
-        for(int i=0;i<3;i++)check(t,Table.HALL+i);
+        for(int i=0;i<4;i++){
+            check(t,Table.HALL+i);
+            t.hall=i;
+            for(int kind:new int[]{Table.PUBLIC,Table.PRIVATE}){
+                t.configure(kind);assert t.roomMode==i;
+                t.configure(Table.CLOSE_SCORES);
+            }
+        }
+        t.hall=0;
         t.internet=true;t.playerId="1234567890";t.account="Misafir";
         for(float shine:new float[]{0,.001f,.5f,.999f,1}){
             t.shine=shine;

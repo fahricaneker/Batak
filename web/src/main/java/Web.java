@@ -123,8 +123,8 @@ public class Web implements Table.Art {
   if(k==CREATE){sheet(ONLINE);event(5,t.roomType,"");return;}
   if(k==SIT||k==SIT+1){String id=t.desks.get(t.offset+k-SIT).id;sheet(ONLINE);event(5,SIT,id);return;}
   if(k==LOBBY)sheet(ONLINE);
-  if(k==CLOSE_SCORES){if(t.sheet==ROOM)menu();else if(t.sheet==ONLINE)sheet(SALONS);else close();return;}
-  if(k>=HALL&&k<HALL+3){t.hall=k-HALL;sheet(ONLINE);return;}
+  if(k==CLOSE_SCORES){if(t.sheet==ROOM)menu();else if(t.sheet==ONLINE){sheet(SALONS);event(5,SALONS,"");}else close();return;}
+  if(k>=HALL&&k<HALL+4){t.hall=k-HALL;sheet(ONLINE);return;}
   if(k>=CLAIM&&k<CLAIM+3){if(c.claim(k-CLAIM)){audio(3);t.note="Ödül hesabına eklendi.";}save();return;}
   if(k>=BUY&&k<BUY+6){
    int i=k-BUY;
@@ -197,7 +197,7 @@ public class Web implements Table.Art {
    case 12:if(!s.isEmpty()){c.name=s;save();}break;
    case 13:t.playerId=s;break;
    case 14:if(t.hall>=0){t.openTables[a]=b;t.freeSeats[a]=Integer.parseInt(s);t.countsLoaded=true;}break;
-   case 15:t.inviteReady=a==1;t.partners=true;t.botLevel=level;t.cloudRoom=true;t.roomInfo=s;t.roomLabel=b==1?t.hallName()+" • Açık oda":"Özel oda";sheet(ROOM);break;
+   case 15:t.hall=t.waiting.mode;t.inviteReady=a==1;t.partners=true;t.botLevel=level;t.cloudRoom=true;t.roomInfo=s;t.roomLabel=b==1?t.hallName()+" • Açık oda":"Özel oda";sheet(ROOM);break;
    case 16:t.chat=s;t.seconds=a;break;
    case 17:close();t.online=false;game=null;menu();sheet(ONLINE);t.note=s;break;
    case 18:return t.effects?1:0;
