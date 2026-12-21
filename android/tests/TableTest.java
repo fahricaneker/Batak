@@ -3,6 +3,9 @@ package com.fahricaneker.batak;
 import static com.fahricaneker.batak.Game.Phase.*;
 
 public class TableTest implements Table.Art {
+    public void light(float x,float y,float radius,int color){
+        if(!(radius>0)||!Float.isFinite(radius))throw new AssertionError("Invalid Android gradient radius");
+    }
     public void rect(float x,float y,float w,float h,float r,int a,int b){}
     public void oval(float x,float y,float w,float h,int c){}
     public void text(String s,float x,float y,float size,int c,boolean title){}
@@ -19,6 +22,20 @@ public class TableTest implements Table.Art {
     public static void main(String[] args){
         Table t=new Table();
         TableTest art=new TableTest();
+        t.entry=true;t.draw(null,art);check(t,Table.GUEST);check(t,Table.FACEBOOK);check(t,Table.GOOGLE);
+        assert t.hits.size()==3;t.entry=false;
+        t.draw(null,art);check(t,Table.SALONS);
+        t.sheet=Table.SALONS;t.draw(null,art);check(t,Table.CLOSE_SCORES);
+        for(int i=0;i<3;i++)check(t,Table.HALL+i);
+        t.internet=true;t.playerId="1234567890";t.account="Misafir";
+        for(float shine:new float[]{0,.001f,.5f,.999f,1}){
+            t.shine=shine;
+            t.sheet=Table.ONLINE;t.draw(null,art);
+            check(t,Table.PUBLIC);check(t,Table.PRIVATE);check(t,Table.RANDOM);
+            t.sheet=Table.PROFILE;t.draw(null,art);check(t,Table.COPY_ID);
+            t.sheet=Table.STATS;t.draw(null,art);
+        }
+        t.shine=0;
         for(int sheet:new int[]{Table.PROFILE,Table.STORE,Table.DAILY,Table.ONLINE,Table.ROOM,Table.TR,Table.EMOJI}){
             t.sheet=sheet;t.draw(null,art);check(t,Table.CLOSE_SCORES);
             if(sheet==Table.ONLINE){check(t,Table.HOST);check(t,Table.JOIN);}

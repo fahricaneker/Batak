@@ -53,3 +53,20 @@ jobs:
           name: Batak-Connected-Unsigned
           path: android/app/build/outputs/apk/release/*-unsigned.apk
           if-no-files-found: error
+  android-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Test launch and navigation on Android 14 with isolated demo settings
+        run: |
+          printf '%s\n' 'web=demo.apps.googleusercontent.com' 'project=demo-batak' 'app=1:123456789:android:1234567890abcdef' 'key=A00000000000000000000000000000000000000' >android/app/src/main/assets/firebase-client.properties
+          gradle -p android -Pconnected :app:assembleDebug
+          bash checks/android-smoke.sh

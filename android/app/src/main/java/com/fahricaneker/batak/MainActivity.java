@@ -47,6 +47,12 @@ public class MainActivity extends Activity {
         t.fast=prefs.getBoolean("fast",false);t.difficulty=prefs.getInt("difficulty",1);
         persist();refresh();
     }
+    private void recordMatch(){
+        t.record(game);
+        SharedPreferences.Editor e=prefs.edit();
+        for(int j=0;j<3;j++)e.putInt("stat"+game.mode+j,t.stats[game.mode][j]);
+        e.apply();
+    }
     private void react(String s){t.reaction=s;reacted=SystemClock.uptimeMillis();board.invalidate();}
     void message(String text){t.note=text;board.invalidate();}
     void prompt(int action,String title,String hint){
@@ -92,7 +98,7 @@ public class MainActivity extends Activity {
         else services.connect(type,value);
     }
     void startLink(int type,String value,String token,String domain){
-        if(t.sheet!=ONLINE)return;
+        if(t.sheet!=ONLINE&&t.sheet!=SALONS)return;
         t.roomInfo="Bağlanıyor…";t.chat="";showSheet(ROOM);
         link=new Link(this);link.connect(type,value,token,domain);
     }
@@ -119,12 +125,13 @@ public class MainActivity extends Activity {
         }
         t.names=v.names;game=v.g;
         if(t.showHand&&game.openSeat()<0){t.showHand=false;paused=false;}
-        if(game.phase==DONE){result=SystemClock.uptimeMillis();if(Table.leading(game))playClip(4);}
+        if(game.phase==DONE){recordMatch();result=SystemClock.uptimeMillis();if(Table.leading(game))playClip(4);}
         refresh();
     }
     private void clubAction(int code){
         Club c=t.club;
-        if(code==CLOSE_SCORES){if(t.sheet==ROOM)menu();else closeOverlay();return;}
+        if(code==CLOSE_SCORES){if(t.sheet==ROOM)menu();else if(t.sheet==ONLINE)showSheet(SALONS);else closeOverlay();return;}
+        if(code>=HALL&&code<HALL+3){t.hall=code-HALL;showSheet(ONLINE);return;}
         if(code==PHOTO){
             Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
             try{startActivityForResult(pick,PHOTO);}catch(ActivityNotFoundException e){message("Dosya seçici bulunamadı.");}return;
@@ -200,10 +207,7 @@ public class MainActivity extends Activity {
                     t.club.finish(game,t.rounds);snapshot();
                     result=SystemClock.uptimeMillis();
                     if(game.round==t.rounds){
-                        t.record(game);
-                        SharedPreferences.Editor e=prefs.edit();
-                        for(int j=0;j<3;j++)e.putInt("stat"+game.mode+j,t.stats[game.mode][j]);
-                        e.apply();
+                        recordMatch();
                         if(Table.leading(game))playClip(4);
                     }
                 }
@@ -231,7 +235,10 @@ public class MainActivity extends Activity {
         if(t.theme>=3&&!t.club.has(t.theme+1))t.theme=0;
         if(b!=null){game=(Game)b.getSerializable("match");t.rounds=b.getInt("currentRounds",t.rounds);}
         t.effects=prefs.getBoolean("effects",true);loadSounds();
-        board=new Board();setContentView(board);services=Services.create(this);immersive();
+        board=new Board();setContentView(board);
+        t.entry=game==null;services=Services.create(this);
+        if(!t.account.isEmpty()||b!=null&&b.getBoolean("inside"))t.entry=false;
+        immersive();
     }
     private void immersive(){
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|
@@ -239,7 +246,7 @@ public class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)immersive();}
-    @Override public void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("currentRounds",t.rounds);if(!t.online)b.putSerializable("match",game);}
+    @Override public void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putBoolean("inside",!t.entry);b.putInt("currentRounds",t.rounds);if(!t.online)b.putSerializable("match",game);}
     @Override public void onResume(){super.onResume();running=true;today();refresh();}
     @Override public void onPause(){running=false;snapshot();if(sounds!=null)sounds.autoPause();stopClock();super.onPause();}
     private void stopClock(){clock.removeCallbacksAndMessages(null);collect=0;t.hover=down=-1;}
@@ -259,11 +266,12 @@ public class MainActivity extends Activity {
     }
     void showSheet(int sheet){
         stopClock();paused=true;opened=SystemClock.uptimeMillis();t.sheet=sheet;
-        t.note="";t.page=sheet==REVIEW?game.tricks.size()-1:0;
+        t.note="";if(sheet==SALONS)services.halls();t.page=sheet==REVIEW?game.tricks.size()-1:0;
         board.invalidate();
     }
     @Override public void onBackPressed(){
         if(t.sheet==ROOM){menu();return;}
+        if(t.sheet==ONLINE){showSheet(SALONS);return;}
         if(t.sheet!=0||t.showScores||t.showHand){closeOverlay();return;}
         if(t.panel!=null){settingAction(t.expanded>=0?COLLAPSE:CANCEL);return;}
         if(game==null){super.onBackPressed();return;}
@@ -307,10 +315,15 @@ public class MainActivity extends Activity {
         t.panel=null;t.expanded=-1;paused=false;playClip(0);refresh();
     }
     private void rules(){showSheet(RULES);}
-    private void closeOverlay(){
+    void closeOverlay(){
         t.sheet=0;t.showScores=t.showHand=false;paused=t.panel!=null;playClip(0);refresh();
     }
     private void act(int code,float x,float y){
+        if(t.entry&&game==null){
+            if(code==GUEST){t.entry=false;t.note="";services.action(GUEST);refresh();}
+            else if(code==GOOGLE||code==FACEBOOK)services.action(code);
+            return;
+        }
         if(t.sheet==REPLACE){
             if(code==QUIT){t.club.saved=null;game=newMatch(pendingMode);beginDeal();closeOverlay();}
             else if(code==CLOSE_SCORES)closeOverlay();
@@ -331,6 +344,8 @@ public class MainActivity extends Activity {
         if(t.panel!=null){settingAction(code);return;}
         if(code<0||paused)return;
         if(code>=100)playClip(0);
+        if(code==SALONS){showSheet(SALONS);return;}
+        if(code==FRIENDS){showSheet(SALONS);connect(FRIENDS,"");return;}
         if(code==PROFILE||code==STORE||code==DAILY||code==ONLINE||code==EMOJI){today();showSheet(code);return;}
         if(code>=FORMAT&&code<FORMAT+3){t.club.format=code-FORMAT;board.invalidate();return;}
         if(code==CONTINUE&&t.club.saved!=null){
@@ -407,6 +422,7 @@ public class MainActivity extends Activity {
             canvas.drawBitmap(players,source,rect,paint);canvas.restore();
         }
         public void light(float x,float y,float r,int color){
+            if(!(r>0)||!Float.isFinite(r))return;
             paint.setColor(Color.WHITE);
             paint.setShader(new RadialGradient(x,y,r,color,color&0xffffff,Shader.TileMode.CLAMP));
             canvas.drawCircle(x,y,r,paint);paint.setShader(null);

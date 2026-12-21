@@ -38,7 +38,7 @@ final class CloudLink extends Link {
     void create(boolean visible){
         owner=true;pub=visible;seat=0;
         refs(""+(10000000+Room.RNG.nextInt(90000000)));
-        Map<String,Object> meta=new HashMap<>();meta.put("host",uid);meta.put("public",pub);
+        Map<String,Object> meta=new HashMap<>();meta.put("host",uid);meta.put("public",pub);meta.put("hall",app.t.hall);
         meta.put("slots",Collections.singletonMap("0",uid));
         table.child("meta").get().addOnSuccessListener(existing->{
             if(!active())return;
@@ -57,6 +57,7 @@ final class CloudLink extends Link {
         table.child("meta").get().addOnSuccessListener(d->{
             if(!active())return;
             pub=Boolean.TRUE.equals(d.child("public").getValue());
+            if(pub)app.t.hall=social.hall(d);
             int free=0;
             for(int i=1;i<4;i++)if(!d.child("slots/"+i).exists()){free=i;break;}
             if(!d.exists()||d.child("started").exists()||free==0||attempts>3||quick&&!pub){
@@ -76,7 +77,7 @@ final class CloudLink extends Link {
         own.onDisconnect().removeValue().addOnSuccessListener(v->{
             if(!active()){own.onDisconnect().cancel();return;}
             registered=true;
-            app.t.roomInfo=id;app.t.roomLabel=pub?"Açık oda":"Özel oda";app.t.inviteReady=owner;
+            app.t.roomInfo=id;app.t.roomLabel=pub?app.t.hallName()+" • Açık oda":"Özel oda";app.t.inviteReady=owner;
             app.message("");
             listen(table.child("meta"),this::lobby);
             listen(table.child("hands/"+uid),this::receivePacket);
@@ -94,7 +95,7 @@ final class CloudLink extends Link {
         app.t.chat=n+" / 4 oyuncu";app.message("");
         if(owner&&pub){
             if(n<4){
-                Map<String,Object> row=new HashMap<>();row.put("host",uid);row.put("label",app.t.club.name+"   •   "+n+" / 4");
+                Map<String,Object> row=new HashMap<>();row.put("host",uid);row.put("hall",app.t.hall);row.put("free",4-n);row.put("label",app.t.club.name+"   •   "+n+" / 4");
                 ad.setValue(row).addOnSuccessListener(v->{
                     if(active()&&!started)ad.onDisconnect().removeValue();
                 }).addOnFailureListener(e->fail("Açık oda listelenemedi."));

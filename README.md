@@ -4,7 +4,7 @@ Botlarla, internetten veya yerel ağda oynanan Türkçe kart oyunu. Eşli İhale
 
 ## Android
 
-0.11 sürümünde dikey masa, renkli kart atışları, dağıtım bazında skor tablosu ve masa ayarları bulunur. Maça başlamadan önce 4, 8 veya 12 dağıtım seçebilirsiniz.
+0.12 sürümünde dikey masa, renkli kart atışları, dağıtım bazında skor tablosu ve masa ayarları bulunur. Maça başlamadan önce 4, 8 veya 12 dağıtım seçebilirsiniz.
 
 El geçmişi, mevcut dağıtımda tamamlanmış elleri atış sırasıyla gösterir. Yeni dağıtımda geçmiş sıfırlanır. Hedef göstergesi eşli oyunda takımın toplamını kullanır. İstatistikler menüsü her masa için biten maçları, liderlikleri ve en yüksek maç puanını cihazda saklar. Eşit birincilikler liderlik sayılır. Kurallar, açık el ve skor gibi pencereler açıkken oyun duraklar.
 
@@ -26,7 +26,7 @@ Profil adı, fotoğraf, XP, altın, rozetler, günlük görevler, seçilen kozme
 
 ## İnternetten oyna
 
-0.11 bağlı APK ile **Online oyna** bölümünden Google hesabına giriş yap. 10 haneli kodun hesabına bağlıdır. Arkadaşlarım menüsünden istek gönder, gelen isteği kabul et veya reddet. Listeyi yenileyerek yeni davetleri görebilirsin.
+Açılışta misafir ya da Google hesabını seç. Online oyna bölümünde Sahil, Konak veya Saray salonundan birine gir. Facebook seçeneği Meta bağlantısı kurulana kadar kapalıdır. 10 haneli kodun hesabına bağlıdır. Arkadaşlarım menüsünden istek gönder, gelen isteği kabul et veya reddet. Listeyi yenileyerek yeni davetleri görebilirsin.
 
 **Hemen eşleş** açık oda arar, bulamazsa bir oda açar. Açık odalar listelenir. Özel odalar listelenmez, 8 haneli kodu bilen giriş yapmış kullanıcılar katılabilir. Oda sahibi arkadaşlarını davet edebilir. Dört kişi olduğunda tek dağıtımlık Eşli İhaleli maçı başlar. İnternet için ortak Wi-Fi gerekmez.
 
@@ -38,7 +38,7 @@ Aynı güvenilir Wi-Fi ağına bağlı dört telefondan birinde **Arkadaşlarla 
 
 ## İnternet ve Google hizmetleri
 
-Standart çevrimdışı derlemede Google servisleri kapalıdır. 0.11 bağlı APK, internet masaları için Firebase kullanır. Play ürünleri ve sıralama için ayrıca Relay gerekir. Bağlı sürümü oluşturmak için şu adımları izle.
+Standart çevrimdışı derlemede Google servisleri kapalıdır. 0.12 bağlı APK, internet masaları için Firebase kullanır. Play ürünleri ve sıralama için ayrıca Relay gerekir. Bağlı sürümü oluşturmak için şu adımları izle.
 
 1. Firebase Android uygulamasında paket ve imza parmak izlerini kaydet. Google ile girişi aç ve güncel `google-services.json` dosyasını `android/app/` dizinine koy. Gizli anahtarları depoya ekleme.
 2. Firebase Realtime Database için europe-west1 bölgesindeki varsayılan veritabanını kullan ve database.rules.json dosyasını uygula. İsteğe bağlı sıralama ve ödeme sunucusu için JDK 17 ile `gradle -p server installDist` çalıştır. Firebase Admin için Application Default Credentials, Firestore, Play Android Publisher erişimi ve alan adına ait TLS anahtar deposunu yalnızca sunucu ortamında yapılandır. JVM varsayılan TLS sunucu soketi 24891 numaralı TCP portunu kullanır. İstemciye yönetici anahtarı verme. Firestore trWins koleksiyonuna doğrudan istemci erişimini kapat. Sıralamaya sadece rastgele eşleşme galibiyetleri yazılır. Ülke konum doğrulaması yapılmaz. Davetli masalar puan kazandırmaz.

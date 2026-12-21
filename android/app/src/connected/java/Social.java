@@ -46,7 +46,7 @@ final class Social {
             Map<String,Object> row=new HashMap<>();row.put("code",code);row.put("name",app.t.club.name);
             db.child("players/"+id).setValue(row).addOnSuccessListener(v->{
                 if(current(id)){app.t.playerId=code;app.message("");}
-            }).addOnFailureListener(e->account());
+            }).addOnFailureListener(e->app.message("Oyuncu profili kaydedilemedi."));
         });
     }
     void hide(){if(dialog!=null)dialog.dismiss();dialog=null;}
@@ -70,8 +70,31 @@ final class Social {
         dialog.show();dialog.getWindow().setLayout((int)(app.getResources().getDisplayMetrics().widthPixels*.9),-2);
         text(title,GOLD,22);button("‹ Geri",()->{});return dialog;
     }
+    int hall(DataSnapshot row){
+        Long h=row.child("hall").getValue() instanceof Long?(Long)row.child("hall").getValue():null;
+        return h==null||h<0||h>=HALLS.length?0:h.intValue();
+    }
+    void halls(){
+        app.t.countsLoaded=false;
+        if(!current(uid))return;
+        db.child("open").limitToLast(100).get().addOnSuccessListener(d->{
+            if(!current(uid))return;
+            Arrays.fill(app.t.openTables,0);Arrays.fill(app.t.freeSeats,0);
+            for(DataSnapshot r:d.getChildren()){
+                int i=hall(r);Object slots=r.child("free").getValue();
+                app.t.openTables[i]++;
+                if(slots instanceof Long)app.t.freeSeats[i]+=Math.max(0,Math.min(3,((Long)slots).intValue()));
+                else{
+                    String label=str(r.child("label"));
+                    for(int n=1;n<4;n++)if(label.endsWith(n+" / 4"))app.t.freeSeats[i]+=4-n;
+                }
+            }
+            app.t.countsLoaded=true;
+            if(app.t.sheet==SALONS)app.message("");
+        }).addOnFailureListener(e->{if(app.t.sheet==SALONS)app.message("Salon bilgileri alınamadı.");});
+    }
     void action(int type,String value){
-        if(!current(uid)){app.message("Önce Google ile giriş yap.");return;}
+        if(!current(uid)){app.message("Bağlantı bekleniyor. Tekrar dene.");return;}
         if(app.t.playerId.isEmpty()){account();app.message("Kodun hazırlanıyor, tekrar dene.");return;}
         if(type==ADD_FRIEND){add(value);return;}
         if(type==FRIENDS||type==ASK){friends(type==ASK);return;}
@@ -84,20 +107,21 @@ final class Social {
                 if(app.t.sheet!=ONLINE||app.link!=null||!current(uid))return;
                 app.message("");
                 List<DataSnapshot> rooms=new ArrayList<>();
-                for(DataSnapshot row:d.getChildren())if(!str(row.child("host")).equals(uid)&&row.getKey().matches("[0-9]{8}"))rooms.add(row);
+                for(DataSnapshot row:d.getChildren())if(hall(row)==app.t.hall&&!str(row.child("host")).equals(uid)&&row.getKey().matches("[0-9]{8}"))rooms.add(row);
                 if(type==RANDOM){
                     Collections.shuffle(rooms);
                     start(rooms.isEmpty()?"":rooms.get(0).getKey(),true);return;
                 }
-                panel("Açık odalar");
-                if(rooms.isEmpty())text("Şu an açık oda yok.",PALE,16);
+                panel(app.t.hallName()+" • Açık odalar");
+                if(rooms.isEmpty())text("Bu salonda açık oda yok.",PALE,16);
+                button("Listeyi yenile",()->action(LOBBY,""));
                 button("＋ Açık oda kur",()->start("",true));
                 for(DataSnapshot row:rooms)button(Room.clean(str(row.child("label")),36)+"   ›",()->start(row.getKey(),false));
             }).addOnFailureListener(e->app.message("Oda listesi alınamadı."));
         }
     }
     void start(String code,boolean pub){
-        if(!current(uid)||app.link!=null||app.t.sheet!=ONLINE)return;
+        if(!current(uid)||app.link!=null||(app.t.sheet!=ONLINE&&app.t.sheet!=SALONS))return;
         if(!code.isEmpty()&&!code.matches("[0-9]{8}")){app.message("8 haneli oda kodunu gir.");return;}
         CloudLink link=new CloudLink(this);app.link=link;
         app.t.cloudRoom=true;app.t.roomLabel="Online masa";app.t.roomInfo="Bağlanıyor…";app.t.chat="";

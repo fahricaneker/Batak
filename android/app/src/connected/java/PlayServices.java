@@ -43,6 +43,7 @@ public final class PlayServices extends Services {
         if(FirebaseApp.getApps(a).isEmpty())FirebaseApp.initializeApp(a,new FirebaseOptions.Builder()
             .setApiKey(key).setProjectId(project).setApplicationId(appId).build());
         auth=FirebaseAuth.getInstance();social=new Social(a,auth,project);account();
+        if(domain.isEmpty())return;
         billing=BillingClient.newBuilder(a).setListener((r,items)->{
             if(items!=null)for(Purchase p:items)verify(p);
         }).enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
@@ -54,11 +55,31 @@ public final class PlayServices extends Services {
     }
     void account(){
         FirebaseUser u=auth.getCurrentUser();
-        app.t.account=u==null?"":"Google hesabı bağlı";
+        app.t.guest=u!=null&&u.isAnonymous();
+        app.t.account=u==null?"":app.t.guest?"Misafir":"Google hesabı bağlı";
         app.message("");social.account();
     }
+    boolean pending;
+    void guest(){
+        if(auth.getCurrentUser()!=null||pending)return;
+        pending=true;
+        auth.signInAnonymously().addOnCompleteListener(app,t->{
+            pending=false;
+            if(t.isSuccessful()){account();if(app.t.sheet==SALONS)halls();}
+            else app.message("Misafir bağlantısı yok. Tekli oyun açık.");
+        });
+    }
+    void signedIn(){
+        pending=false;
+        if(app.isDestroyed())return;
+        app.t.entry=false;account();restore();
+        if(app.t.sheet==PROFILE)app.closeOverlay();
+        if(app.t.sheet==SALONS)halls();
+    }
     void login(){
-        if(auth.getCurrentUser()!=null){auth.signOut();premium=false;account();return;}
+        if(auth.getCurrentUser()!=null&&!auth.getCurrentUser().isAnonymous()){
+            auth.signOut();premium=false;account();app.t.entry=true;app.closeOverlay();return;
+        }
         GetGoogleIdOption option=new GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false)
             .setServerClientId(webClient).build();
         CredentialManager.create(app).getCredentialAsync(app,new GetCredentialRequest.Builder().addCredentialOption(option).build(),
@@ -67,11 +88,26 @@ public final class PlayServices extends Services {
                 public void onResult(GetCredentialResponse result){
                     try{
                         String id=GoogleIdTokenCredential.createFrom(result.getCredential().getData()).getIdToken();
-                        auth.signInWithCredential(GoogleAuthProvider.getCredential(id,null)).addOnSuccessListener(r->{account();restore();})
-                            .addOnFailureListener(e->app.message("Giriş başarısız."));
+                        AuthCredential credential=GoogleAuthProvider.getCredential(id,null);
+                        FirebaseUser current=auth.getCurrentUser();
+                        if(current!=null&&current.isAnonymous()){
+                            current.linkWithCredential(credential).addOnSuccessListener(app,r->signedIn())
+                                .addOnFailureListener(app,e->{
+                                    if(e instanceof FirebaseAuthUserCollisionException)signIn(credential);
+                                    else app.message("Hesap bağlanamadı. Tekrar dene.");
+                                });
+                        }else signIn(credential);
                     }catch(Exception e){app.message("Hesap doğrulanamadı.");}
                 }
             });
+    }
+    void signIn(AuthCredential credential){
+        auth.signInWithCredential(credential).addOnSuccessListener(app,r->signedIn())
+            .addOnFailureListener(app,e->app.message("Giriş başarısız. Tekrar dene."));
+    }
+    @Override void halls(){
+        if(social==null)return;
+        if(auth.getCurrentUser()==null)guest();else social.halls();
     }
     interface Token {void use(String token);}
     void token(Token callback){
@@ -87,9 +123,11 @@ public final class PlayServices extends Services {
         else token(id->app.startLink(type,value,id,domain));
     }
     @Override void action(int code){
+        if(code==FACEBOOK){super.action(code);return;}
+        if(code==GUEST){if(auth!=null)guest();return;}
         if(code==AD){reward();return;}
         if(auth==null){super.action(code);return;}
-        if(code==GOOGLE){login();return;}
+        if(code==GOOGLE){try{login();}catch(RuntimeException e){app.message("Google girişi açılamadı.");}return;}
         token(id->purchase(code));
     }
     void reward(){
