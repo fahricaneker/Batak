@@ -20,6 +20,7 @@ jobs:
           java -ea -cp /tmp/batak-tests com.fahricaneker.batak.GameTest
           java -ea -cp /tmp/batak-tests com.fahricaneker.batak.TableTest
           java -ea -cp /tmp/batak-tests com.fahricaneker.batak.RoomTest
+          java -ea -cp /tmp/batak-tests com.fahricaneker.batak.MixedRoomTest
           java -ea -cp /tmp/batak-tests com.fahricaneker.batak.BotTest
       - uses: gradle/actions/setup-gradle@v4
         with:

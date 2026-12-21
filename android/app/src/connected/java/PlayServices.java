@@ -201,5 +201,5 @@ public final class PlayServices extends Services {
             }catch(Exception e){app.runOnUiThread(()->app.message("Satın alma doğrulaması bekliyor."));}
         }).start());
     }
-    @Override void close(){if(social!=null)social.hide();if(billing!=null)billing.endConnection();}
+    @Override void close(){if(social!=null){social.hide();if(social.background!=null)social.background.close();}if(billing!=null)billing.endConnection();}
 }

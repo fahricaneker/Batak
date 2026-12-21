@@ -16,6 +16,7 @@ final class Social {
     Dialog dialog;
     LinearLayout pane;
     String uid;
+    CloudLink background;
     Social(MainActivity a,FirebaseAuth auth,String project){
         app=a;this.auth=auth;
         db=FirebaseDatabase.getInstance("https://"+project+"-default-rtdb.europe-west1.firebasedatabase.app").getReference();
@@ -24,6 +25,7 @@ final class Social {
     static String str(DataSnapshot d){return d.getValue() instanceof String?(String)d.getValue():"";}
     boolean current(String id){return id!=null&&id.equals(auth.getUid())&&id.equals(uid)&&!app.isDestroyed();}
     void account(){
+        if(background!=null&&!background.uid.equals(auth.getUid()))background.close();
         uid=auth.getUid();app.t.playerId="";
         if(uid==null)return;
         String id=uid;
@@ -109,8 +111,9 @@ final class Social {
                 List<DataSnapshot> rooms=new ArrayList<>();
                 for(DataSnapshot row:d.getChildren())if(hall(row)==app.t.hall&&!str(row.child("host")).equals(uid)&&row.getKey().matches("[0-9]{8}"))rooms.add(row);
                 if(type==RANDOM){
+                    rooms.removeIf(r->!Boolean.TRUE.equals(r.child("quick").getValue()));
                     Collections.shuffle(rooms);
-                    start(rooms.isEmpty()?"":rooms.get(0).getKey(),true);return;
+                    start(rooms.isEmpty()?"":rooms.get(0).getKey(),true,true);return;
                 }
                 panel(app.t.hallName()+" • Açık odalar");
                 if(rooms.isEmpty())text("Bu salonda açık oda yok.",PALE,16);
@@ -120,10 +123,17 @@ final class Social {
             }).addOnFailureListener(e->app.message("Oda listesi alınamadı."));
         }
     }
-    void start(String code,boolean pub){
+    void start(String code,boolean pub){start(code,pub,false);}
+    void start(String code,boolean pub,boolean fast){
         if(!current(uid)||app.link!=null||(app.t.sheet!=ONLINE&&app.t.sheet!=SALONS))return;
         if(!code.isEmpty()&&!code.matches("[0-9]{8}")){app.message("8 haneli oda kodunu gir.");return;}
-        CloudLink link=new CloudLink(this);app.link=link;
+        if(background!=null){
+            if(code.equals(background.id))background.resumeHost();
+            else app.message("Devam eden masa  •  "+background.id);
+            return;
+        }
+        CloudLink link=new CloudLink(this);app.link=link;link.quick=fast;
+        app.t.seconds=-1;app.t.botLevel=app.t.difficulty;app.t.partners=true;app.t.inviteReady=false;
         app.t.cloudRoom=true;app.t.roomLabel="Online masa";app.t.roomInfo="Bağlanıyor…";app.t.chat="";
         app.showSheet(ROOM);
         if(code.isEmpty())link.create(pub);else link.join(code,pub);

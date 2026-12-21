@@ -15,14 +15,21 @@ final class CloudLink extends Link {
     String id;
     boolean owner,pub,started,finished,registered;
     int seat;
+    boolean quick,locking,partners,away,online=true;
+    int level;
+    final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+    final boolean[] vacant=new boolean[4];
+    String signal(int code){return UUID.randomUUID()+":0:"+code+":";}
+    int pos(int slot){return Room.position(slot,partners);}
     final ArrayList<Runnable> detach=new ArrayList<>();
     final String[] ids=new String[4],labels=new String[4],previous=new String[4];
     final long[] lastChat=new long[4];
     CloudLink(Social s){super(s.app);social=s;db=s.db;uid=s.uid;}
-    boolean active(){return !closed&&app.link==this&&social.current(uid);}
+    boolean active(){return !closed&&(app.link==this||social.background==this)&&social.current(uid);}
     void fail(String reason){
         if(!active()||finished)return;
-        app.dropped(this);app.message(reason);
+        if(away){close();return;}
+        close();app.dropped(this);if(id!=null&&id.equals(app.t.returnCode))app.t.returnCode="";app.message(reason);
     }
     interface Watch{void update(DataSnapshot s);}
     void listen(DatabaseReference ref,Watch watch){
@@ -39,6 +46,7 @@ final class CloudLink extends Link {
         owner=true;pub=visible;seat=0;
         refs(""+(10000000+Room.RNG.nextInt(90000000)));
         Map<String,Object> meta=new HashMap<>();meta.put("host",uid);meta.put("public",pub);meta.put("hall",app.t.hall);
+        meta.put("quick",quick);
         meta.put("slots",Collections.singletonMap("0",uid));
         table.child("meta").get().addOnSuccessListener(existing->{
             if(!active())return;
@@ -58,6 +66,12 @@ final class CloudLink extends Link {
             if(!active())return;
             pub=Boolean.TRUE.equals(d.child("public").getValue());
             if(pub)app.t.hall=social.hall(d);
+            if(d.child("started").exists()&&d.child("roster").exists()){
+                for(int i=1;i<4;i++)if(uid.equals(str(d.child("roster/"+i)))){
+                    seat=i;started=true;attach();return;
+                }
+            }
+            if(quick&&!Boolean.TRUE.equals(d.child("quick").getValue())){create(true);return;}
             int free=0;
             for(int i=1;i<4;i++)if(!d.child("slots/"+i).exists()){free=i;break;}
             if(!d.exists()||d.child("started").exists()||free==0||attempts>3||quick&&!pub){
@@ -76,51 +90,137 @@ final class CloudLink extends Link {
     void ready(){
         own.onDisconnect().removeValue().addOnSuccessListener(v->{
             if(!active()){own.onDisconnect().cancel();return;}
-            registered=true;
-            app.t.roomInfo=id;app.t.roomLabel=pub?app.t.hallName()+" • Açık oda":"Özel oda";app.t.inviteReady=owner;
-            app.message("");
-            listen(table.child("meta"),this::lobby);
-            listen(table.child("hands/"+uid),this::receivePacket);
+            attach();
         }).addOnFailureListener(e->fail("Koltuk kaydedilemedi."));
     }
+    void attach(){
+        registered=true;
+        app.t.roomInfo=id;app.t.roomLabel=pub?app.t.hallName()+" • Açık oda":"Özel oda";app.t.inviteReady=owner;
+        app.message("");
+        listen(table.child("meta"),this::lobby);
+        listen(table.child("hands/"+uid),this::receivePacket);
+        if(owner&&quick)tick(android.os.SystemClock.elapsedRealtime()+15000);
+    }
+    void tick(long end){
+        if(!active()||started||locking)return;
+        app.t.seconds=(int)Math.max(0,(end-android.os.SystemClock.elapsedRealtime()+999)/1000);
+        app.message("");
+        if(app.t.seconds==0)begin(true);else handler.postDelayed(()->tick(end),500);
+    }
+    @Override void lobbyAction(int action){
+        if(!owner||!active()||started||locking||!registered)return;
+        if(action==FILL){begin(true);return;}
+        if(action==PAIR||action==OPPOSE)app.t.partners=action==PAIR;
+        if(action>=LEVEL&&action<LEVEL+4)app.t.botLevel=action-LEVEL;
+        app.message("");
+    }
     void lobby(DataSnapshot meta){
-        if(!meta.exists()||!uid.equals(str(meta.child("slots/"+seat)))){fail("Masa kapandı.");return;}
+        if(!meta.exists()){fail("Masa kapandı.");return;}
+        if(meta.child("started").exists()){
+            if(owner&&started&&host!=null&&!host.closed){
+                for(int i=1;i<4;i++){
+                    int p=pos(i);
+                    if(!vacant[p]&&!meta.child("slots/"+i).exists()){
+                        host.automate(p,true);
+                        table.child("meta/slots/"+i).setValue(ids[p]);
+                    }
+                }
+            }
+            if(!owner&&hostLost!=Boolean.TRUE.equals(meta.child("offline").getValue())){
+                hostLost=!hostLost;
+                handler.removeCallbacks(timeout);
+                if(hostLost)handler.postDelayed(timeout,90000);
+                app.message(hostLost?"Masa sahibinin bağlantısı bekleniyor…":"");
+            }
+            if(!owner&&!presenceSet){
+                started=true;
+                if(meta.child("roster").exists())presence();
+            }
+            return;
+        }
+        if(started||locking)return;
+        if(!uid.equals(str(meta.child("slots/"+seat)))){fail("Koltuk bulunamadı.");return;}
         int n=0;
-        for(int i=0;i<4;i++){
-            String u=str(meta.child("slots/"+i));
-            if(started&&!u.equals(ids[i])){fail("Oyuncu ayrıldı. Masa kapandı.");return;}
-            ids[i]=u;if(!u.isEmpty())n++;
+        for(int i=0;i<4;i++)if(meta.child("slots/"+i).exists())n++;
+        app.t.chat=n+" oyuncu   •   "+(4-n)+" boş koltuk";app.message("");
+        if(owner&&pub&&n<4){
+            Map<String,Object> row=new HashMap<>();row.put("host",uid);row.put("hall",app.t.hall);
+            row.put("quick",quick);row.put("free",4-n);row.put("label",app.t.club.name+"   •   "+n+" / 4");
+            ad.setValue(row).addOnSuccessListener(v->{
+                if(active()&&!started)ad.onDisconnect().removeValue();
+            }).addOnFailureListener(e->fail("Açık oda listelenemedi."));
         }
-        if(started)return;
-        app.t.chat=n+" / 4 oyuncu";app.message("");
-        if(owner&&pub){
-            if(n<4){
-                Map<String,Object> row=new HashMap<>();row.put("host",uid);row.put("hall",app.t.hall);row.put("free",4-n);row.put("label",app.t.club.name+"   •   "+n+" / 4");
-                ad.setValue(row).addOnSuccessListener(v->{
-                    if(active()&&!started)ad.onDisconnect().removeValue();
-                }).addOnFailureListener(e->fail("Açık oda listelenemedi."));
-            }else ad.removeValue();
-        }
-        if(n!=4)return;
-        if(!owner){started=meta.child("started").exists();return;}
-        started=true;
-        table.child("meta/started").setValue(true).addOnSuccessListener(v->{
-            if(active())loadName(0);
-        }).addOnFailureListener(e->fail("Oyun başlatılamadı."));
+        if(owner&&n==4)begin(false);
+    }
+    boolean presenceSet,hostLost;
+    final Runnable timeout=()->{
+        if(active()&&hostLost&&!finished)fail("Masa sahibine ulaşılamadı.");
+    };
+    void presence(){
+        presenceSet=true;
+        if(own!=null)own.onDisconnect().cancel();
+        listen(db.child(".info/connected"),d->{
+            online=Boolean.TRUE.equals(d.getValue());
+            if(!online){if(!away)app.message("Bağlantı bekleniyor…");return;}
+            if(owner){
+                DatabaseReference offline=table.child("meta/offline");
+                offline.onDisconnect().setValue(true).addOnSuccessListener(v->{
+                    if(active())offline.removeValue();
+                });
+                if(!away)app.message("");
+                return;
+            }
+            DatabaseReference action=table.child("actions/"+seat);
+            action.onDisconnect().setValue(signal(-3)).addOnSuccessListener(v->{
+                if(active()&&!finished)action.setValue(signal(-4));
+            });
+        });
+    }
+    void begin(boolean fill){
+        if(!owner||started||locking||!active())return;
+        locking=true;partners=app.t.partners;level=app.t.botLevel;
+        app.t.chat="Kartlar hazırlanıyor…";app.message("");
+        table.child("meta").runTransaction(new Transaction.Handler(){
+            public Transaction.Result doTransaction(MutableData m){
+                if(!uid.equals(m.child("host").getValue())||m.child("started").getValue()!=null)return Transaction.abort();
+                if(!fill&&m.child("slots").getChildrenCount()!=4)return Transaction.abort();
+                m.child("roster").setValue(m.child("slots").getValue());
+                m.child("started").setValue(true);
+                return Transaction.success(m);
+            }
+            public void onComplete(DatabaseError e,boolean committed,DataSnapshot m){
+                if(!active())return;
+                locking=false;
+                if(e!=null||m==null){fail("Maç başlatılamadı.");return;}
+                if(!committed){if(fill){fail("Oda kapandı.");return;}lobby(m);if(quick)tick(android.os.SystemClock.elapsedRealtime()+1000);return;}
+                started=true;
+                if(pub){ad.removeValue();ad.onDisconnect().cancel();}
+                for(int i=0;i<4;i++){
+                    int p=pos(i);
+                    String u=str(m.child("roster/"+i));
+                    vacant[p]=u.isEmpty();
+                    ids[p]=vacant[p]?"bot-"+UUID.randomUUID():u;
+                    if(!vacant[p]&&!m.child("slots/"+i).exists())table.child("meta/slots/"+i).setValue(u);
+                }
+                presence();loadName(0);
+            }
+        },false);
     }
     void loadName(int i){
         if(!active())return;
         if(i==4){
-            host=new Room(id);
+            host=new Room(id);host.level=level;
+            for(int k=0;k<4;k++)host.automate(k,vacant[k]);
             host.startInternet(ids,labels,(players,packets)->app.runOnUiThread(()->{
                 if(!active())return;
                 Map<String,Object> patch=new HashMap<>();
-                for(int k=0;k<4;k++)patch.put("hands/"+players[k],Base64.encodeToString(packets[k],Base64.NO_WRAP));
+                for(int k=0;k<4;k++)if(!vacant[k])patch.put("hands/"+players[k],Base64.encodeToString(packets[k],Base64.NO_WRAP));
                 table.updateChildren(patch).addOnFailureListener(e->fail("El gönderilemedi."));
             }));
             listen(table.child("actions"),this::commands);
             return;
         }
+        if(vacant[i]){labels[i]="Bot "+(i+1);loadName(i+1);return;}
         db.child("players/"+ids[i]+"/name").get().addOnSuccessListener(d->{
             String name=Room.clean(str(d),7);labels[i]=name.isEmpty()?"Kişi "+(i+1):name;
             loadName(i+1);
@@ -136,10 +236,13 @@ final class CloudLink extends Link {
             if(parts.length!=4)continue;
             try{
                 int seq=Integer.parseInt(parts[1]),move=Integer.parseInt(parts[2]);
+                int p=pos(i);
+                if(vacant[p])continue;
+                if(move==-3||move==-4){host.automate(p,move==-3);continue;}
                 if(move==-1){
                     long now=android.os.SystemClock.elapsedRealtime();
-                    if(now-lastChat[i]>850){lastChat[i]=now;host.broadcast(labels[i]+" • "+Room.clean(parts[3],22));}
-                }else host.move(i,seq,move);
+                    if(now-lastChat[i]>850){lastChat[i]=now;host.broadcast(labels[p]+" • "+Room.clean(parts[3],22));}
+                }else host.move(p,seq,move);
             }catch(NumberFormatException ignored){}
         }
     }
@@ -149,21 +252,48 @@ final class CloudLink extends Link {
             byte[] raw=Base64.decode(str(packet),Base64.NO_WRAP);
             Room.ViewState v=new Room.ViewState(new DataInputStream(new ByteArrayInputStream(raw)));
             if(v.g==null||!id.equals(v.id)||v.seq<version)throw new IOException();
+            if(away){
+                if(v.g.phase==Game.Phase.DONE){finished=true;handler.postDelayed(this::close,12000);}
+                return;
+            }
             if(v.seq>version)social.hide();
             finished=v.g.phase==Game.Phase.DONE;
+            app.t.returnCode="";
             app.receive(this,v,"");
         }catch(IOException|IllegalArgumentException e){fail("Masa verisi okunamadı.");}
     }
     @Override void send(int action,String message){
         if(!active()||!started||finished)return;
+        if(!online||hostLost){app.message("Bağlantı bekleniyor…");return;}
         String payload=UUID.randomUUID()+":"+version+":"+action+":"+Room.clean(message,22);
         table.child("actions/"+seat).setValue(payload).addOnFailureListener(e->fail("Hamle iletilemedi."));
     }
+    @Override void leave(){
+        if(owner&&host!=null&&!host.closed&&!finished&&!closed&&social.background==null&&
+            (!vacant[1]||!vacant[2]||!vacant[3])){
+            away=true;social.background=this;app.t.returnCode=id;host.automate(0,true);return;
+        }
+        close();
+    }
+    void resumeHost(){
+        if(finished||host.closed){close();app.message("Maç bitti.");return;}
+        app.link=this;social.background=null;away=false;version=-1;
+        app.t.cloudRoom=true;app.t.roomInfo=id;app.t.roomLabel="Masaya dönülüyor";
+        app.showSheet(ROOM);host.automate(0,false);
+    }
     @Override public void close(){
         if(closed)return;
-        super.close();social.hide();
+        if(social.background==this){social.background=null;app.t.returnCode="";}
+        handler.removeCallbacksAndMessages(null);
+        super.close();if(!away)social.hide();
         for(Runnable stop:detach)stop.run();
+        if(!owner&&presenceSet&&started&&!finished)app.t.returnCode=id;
+        if(!owner&&presenceSet){
+            DatabaseReference a=table.child("actions/"+seat);
+            a.setValue(signal(-3));a.onDisconnect().cancel();return;
+        }
         if(own!=null){
+            if(owner&&presenceSet)table.child("meta/offline").onDisconnect().cancel();
             if(owner&&pub){ad.removeValue();ad.onDisconnect().cancel();}
             own.removeValue();own.onDisconnect().cancel();
         }

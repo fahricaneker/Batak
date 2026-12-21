@@ -69,6 +69,8 @@ class Link implements Closeable {
             }finally{close();}
         }).start();
     }
+    void leave(){close();}
+    void lobbyAction(int code){}
     void send(int action,String text){
         int seq=version;
         if(!closed)try{writes.execute(()->write(action,text,seq));}catch(RejectedExecutionException ignored){}

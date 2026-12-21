@@ -174,7 +174,11 @@ final class Table {
         JOIN=562,RANDOM=563,RANK=564,CHAT=565,BUYVIP=566,PACK=567,ROOM=568,TR=569,PRIVATE=570,INVITE=571;
     static final int PUBLIC=572,LOBBY=573,FRIENDS=574,ADD_FRIEND=575,ASK=576,COPY_ID=577;
     String playerId="",roomLabel="";
-    boolean internet,cloudRoom,inviteReady;
+    boolean internet,cloudRoom,inviteReady,partners;
+    int seconds=-1,botLevel;
+    String returnCode="";
+    static final int RETURN_ROOM=617;
+    static final int FILL=610,PAIR=611,OPPOSE=612,LEVEL=613;
     static final String[] FORMATS={"Klasik","Hızlı","Turnuva"};
     static final int[] INKS={0xff213e63,0xff922442,0xff131831,0xff704023};
     String note="",roomInfo="",chat="",reaction="",account="",premiumText="";
@@ -357,25 +361,41 @@ final class Table {
                 if(account.isEmpty())button(250,235,367,60,"Google ile giriş yap",GOOGLE,true);
                 else if(!playerId.isEmpty())button(250,235,366,55,"Kodum   "+playerId+"   •   Kopyala",COPY_ID,false);
                 else txt("Oyuncu kodu alınıyor…",250,233,17,PALE);
-                txt("Eşli İhaleli    •    4 oyuncu",250,303,18,PALE);
+                txt("Eşli İhaleli    •    1–4 kişi + botlar",250,303,18,PALE);
                 button(250,366,392,70,"Hemen eşleş",RANDOM,true);
                 button(250,451,392,67,"Açık odaları gör",LOBBY,false);
                 button(149,536,189,66,"Açık oda kur",PUBLIC,false);
                 button(351,536,189,66,"Özel oda kur",PRIVATE,false);
                 button(149,618,189,66,"Kodla katıl",INVITE,false);
                 button(351,618,189,66,"Arkadaşlarım",FRIENDS,false);
-                accent(250,687,265);
+                if(returnCode.isEmpty())accent(250,687,265);
+                else button(250,684,377,52,"Masaya dön   •   "+returnCode,RETURN_ROOM,true);
             }else txt("Yerel ağda eşli oyun",250,351,24,GOLD);
             button(149,743,189,53,"Wi-Fi kur",HOST,false);
             button(351,743,189,53,"Wi-Fi katıl",JOIN,false);
         }else if(sheet==ROOM){
-            for(int i=0;i<4;i++)back(160+i*60,312,(i-1.5f)*13,.94f);
             if(cloudRoom&&roomInfo.matches("[0-9]{8}")){
-                button(250,443,366,61,"Oda   "+roomInfo+"   •   Kopyala",COPY_ID,false);
-                if(inviteReady)button(250,708,326,62,"Arkadaş davet et",ASK,true);
-            }else txt(roomInfo,250,448,20,GOLD);
-            txt(chat,250,532,chat.length()>30?15:18,PALE);
-            txt("Dört kişi olunca maç başlar.",250,605,19,CREAM);
+                button(250,244,377,63,"Oda   "+roomInfo+"   •   Kopyala",COPY_ID,false);
+                txt(chat,250,317,19,CREAM);
+                if(inviteReady){
+                    txt("İlk katılan oyuncu",250,376,17,GOLD);
+                    button(151,428,183,56,"Eşim",PAIR,partners);
+                    button(349,428,183,56,"Rakibim",OPPOSE,!partners);
+                    txt("Bot zorluğu",250,493,17,GOLD);
+                    for(int i=0;i<4;i++)button(103+i*98,545,93,55,LEVELS[i],LEVEL+i,botLevel==i);
+                    button(250,639,375,69,"Bot ekle ve başlat",FILL,true);
+                    button(250,722,344,60,"Arkadaş davet et",ASK,false);
+                }else{
+                    for(int i=0;i<4;i++)back(160+i*60,496,(i-1.5f)*13,.94f);
+                    txt("Masa sahibi bot ekleyebilir.",250,671,18,CREAM);
+                }
+                txt(seconds>=0?"Botlar "+seconds+" sn içinde katılacak":"4 oyuncuyla otomatik başlar",250,798,17,GOLD);
+            }else{
+                for(int i=0;i<4;i++)back(160+i*60,312,(i-1.5f)*13,.94f);
+                txt(roomInfo,250,448,20,GOLD);
+                txt(chat,250,532,18,PALE);
+                txt("Dört kişi olunca maç başlar.",250,605,19,CREAM);
+            }
         }else if(sheet==TR){
             for(int i=0;i<ranking.length&&i<10;i++)txt((i+1)+".   "+ranking[i],250,244+i*54,20,i<3?GOLD:CREAM);
         }else{

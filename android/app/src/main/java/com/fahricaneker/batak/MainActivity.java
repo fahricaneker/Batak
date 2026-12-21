@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
         persist();
     }
     private void menu(){
-        if(link!=null){link.close();link=null;}
+        if(link!=null){link.leave();link=null;}
         t.cloudRoom=false;t.inviteReady=false;t.online=false;t.names=Game.NAMES;t.chat="";t.reaction="";
         game=null;t.sheet=0;t.panel=null;t.showScores=t.showHand=false;paused=false;
         t.fast=prefs.getBoolean("fast",false);t.difficulty=prefs.getInt("difficulty",1);
@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
         if(source!=link)return;
         if(v.g==null){t.roomInfo=ip+"   #"+v.id;t.chat=v.count+" / 4 oyuncu";board.invalidate();return;}
         if(!v.msg.isEmpty()){t.chat=v.msg;react(v.msg);}
-        if(source.version>=v.seq)return;
+        if(source.version>=v.seq){if(source.version==v.seq){t.names=v.names;board.invalidate();}return;}
         t.hover=down=-1;
         source.version=v.seq;
         if(!t.online){t.sheet=0;paused=false;t.online=true;t.rounds=1;beginDeal();t.chat="";}
@@ -132,6 +132,8 @@ public class MainActivity extends Activity {
         Club c=t.club;
         if(code==CLOSE_SCORES){if(t.sheet==ROOM)menu();else if(t.sheet==ONLINE)showSheet(SALONS);else closeOverlay();return;}
         if(code>=HALL&&code<HALL+3){t.hall=code-HALL;showSheet(ONLINE);return;}
+        if(t.sheet==ROOM&&code>=FILL&&code<=LEVEL+3&&link!=null){link.lobbyAction(code);return;}
+        if(code==RETURN_ROOM){connect(INVITE,t.returnCode);return;}
         if(code==PHOTO){
             Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
             try{startActivityForResult(pick,PHOTO);}catch(ActivityNotFoundException e){message("Dosya seçici bulunamadı.");}return;

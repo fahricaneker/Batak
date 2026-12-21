@@ -68,32 +68,60 @@ final class Room implements Closeable {
         }).start();
     }
     synchronized void move(int p,int seq,int action){
-        if(closed||seq!=version||game==null||game.controller()!=p||game.phase==TRICK||game.phase==DONE)return;
+        if(closed||seq!=version||game==null||bots[p]||game.controller()!=p||game.phase==TRICK||game.phase==DONE)return;
         try{
             if(game.phase==BID&&action>=300&&action<=313)game.call(action-300);
             else if(game.phase==TRUMP&&action>=320&&action<=323)game.choose(action-320);
             else if(game.phase==PLAY&&action>=0&&action<52)game.play(action);
             else return;
         }catch(IllegalArgumentException ignore){return;}
-        version++;broadcast("");
-        if(game.phase==TRICK&&!closed)timer.schedule(()->{
-            synchronized(this){
-                if(closed)return;
-                game.step();version++;broadcast("");
-                if(game.phase==DONE){
-                    if(result!=null)result.award(users,names,game.total[0]>game.total[1]?0:1);
-                    close();
-                }
-            }
-        },1450,TimeUnit.MILLISECONDS);
+        advanced();
     }
+    final boolean[] bots=new boolean[4];
+    final String[] original=new String[4];
+    ScheduledFuture<?> pending;
+    int botDelay=860,trickDelay=1450;
+    static int position(int slot,boolean partners){
+        return partners&&(slot==1||slot==2)?3-slot:slot;
+    }
+    synchronized void automate(int p,boolean on){
+        if(closed||bots[p]==on)return;
+        bots[p]=on;
+        if(game==null)return;
+        names[p]=on?"Bot "+(p+1):original[p];
+        broadcast(on?original[p]+" yerine bot":original[p]+" döndü");
+        if(game.phase!=TRICK&&game.phase!=DONE&&game.controller()==p)schedule();
+    }
+    private void advanced(){
+        version++;broadcast("");
+        if(game.phase==DONE){
+            if(result!=null)result.award(users,names,game.total[0]>game.total[1]?0:1);
+            close();
+        }else schedule();
+    }
+    private void schedule(){
+        if(pending!=null)pending.cancel(false);
+        if(closed||game.phase==DONE)return;
+        boolean collect=game.phase==TRICK;
+        if(!collect&&!bots[game.controller()])return;
+        int seq=version;
+        pending=timer.schedule(()->{
+            synchronized(this){
+                if(closed||seq!=version||!collect&&!bots[game.controller()])return;
+                game.step();advanced();
+            }
+        },collect?trickDelay:botDelay,TimeUnit.MILLISECONDS);
+    }
+    int level=1;
     interface Network { void publish(String[] recipients,byte[][] packets); }
     Network network;
     synchronized void startInternet(String[] ids,String[] labels,Network transport){
         if(closed||game!=null||ids.length!=4||new HashSet<>(Arrays.asList(ids)).size()!=4)throw new IllegalStateException();
         System.arraycopy(ids,0,users,0,4);System.arraycopy(labels,0,names,0,4);
         count=4;network=transport;
-        game=new Game(0);game.rng=RNG;game.round=0;game.deal();broadcast("");
+        System.arraycopy(labels,0,original,0,4);
+        for(int i=0;i<4;i++)if(bots[i])names[i]="Bot "+(i+1);
+        game=new Game(0);game.rng=RNG;game.round=0;game.difficulty=level;game.deal();broadcast("");schedule();
     }
     synchronized void broadcast(String chat){
         if(closed)return;
