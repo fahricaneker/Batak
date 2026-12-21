@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-image='system-images;android-34;google_apis;x86_64'
-sdkmanager "$image" 'emulator' >/dev/null
-echo no | avdmanager create avd -n batakTest --device pixel_6 --package "$image" --force
-sudo chown "$(id -un)" /dev/kvm
-emulator -avd batakTest -no-snapshot -no-window -no-audio -gpu swiftshader_indirect -no-boot-anim > /tmp/emulator-log 2>&1 &
-pid=$!
-trap 'adb logcat -b crash -d | tail -80 || true; tail -12 /tmp/emulator-log; kill "$pid" || true' EXIT
-timeout 150 adb wait-for-device
-timeout 150 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2;done'
+trap 'timeout 8 adb logcat -b crash -d | tail -80 || true' EXIT
 adb shell input keyevent 82
 adb shell wm size 1000x2000
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
