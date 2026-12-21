@@ -72,6 +72,39 @@ final class Social {
         dialog.show();dialog.getWindow().setLayout((int)(app.getResources().getDisplayMetrics().widthPixels*.9),-2);
         text(title,GOLD,22);button("‹ Geri",()->{});return dialog;
     }
+    static int number(DataSnapshot row,String key){
+        Object o=row.child(key).getValue();return o instanceof Number?((Number)o).intValue():0;
+    }
+    static Desk desk(DataSnapshot row){
+        Desk d=new Desk(row.getKey(),number(row,"mode"),number(row,"rounds"));
+        for(int i=0;i<d.cap();i++)d.seats[i]=Room.clean(str(row.child("chairs/"+i)),10);
+        if(d.seats[0].isEmpty()){
+            String name=str(row.child("label")).split("•")[0];
+            d.seats[0]=""+(str(row.child("host")).hashCode()&3)+Room.clean(name,8);
+            for(int i=1;i<d.cap()-number(row,"free");i++)d.seats[i]="1Oyuncu";
+        }
+        return d;
+    }
+    void friend(String peer,String name,String info){
+        LinearLayout line=new LinearLayout(app);line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(dp(6),dp(12),dp(6),dp(6));
+        android.graphics.Bitmap img=app.portraits();
+        if(img!=null){
+            int i=peer.hashCode()&3,n=img.getWidth()/2;
+            ImageView face=new ImageView(app);
+            face.setImageBitmap(android.graphics.Bitmap.createBitmap(img,i%2*n,i/2*n,n,n));
+            GradientDrawable circle=new GradientDrawable();circle.setShape(GradientDrawable.OVAL);circle.setColor(GOLD);
+            face.setBackground(circle);face.setClipToOutline(true);
+            line.addView(face,dp(52),dp(52));
+        }
+        LinearLayout detail=new LinearLayout(app);detail.setOrientation(LinearLayout.VERTICAL);
+        detail.setPadding(dp(13),0,0,0);
+        for(String value:new String[]{name,info}){
+            TextView label=new TextView(app);label.setText(value);label.setTextSize(value==name?19:14);
+            label.setTextColor(value==name?GOLD:PALE);detail.addView(label);
+        }
+        line.addView(detail);pane.addView(line);
+    }
     int hall(DataSnapshot row){
         Long h=row.child("hall").getValue() instanceof Long?(Long)row.child("hall").getValue():null;
         return h==null||h<0||h>=HALLS.length?0:h.intValue();
@@ -115,11 +148,9 @@ final class Social {
                     Collections.shuffle(rooms);
                     start(rooms.isEmpty()?"":rooms.get(0).getKey(),true,true);return;
                 }
-                panel(app.t.hallName()+" • Açık odalar");
-                if(rooms.isEmpty())text("Bu salonda açık oda yok.",PALE,16);
-                button("Listeyi yenile",()->action(LOBBY,""));
-                button("＋ Açık oda kur",()->start("",true));
-                for(DataSnapshot row:rooms)button(Room.clean(str(row.child("label")),36)+"   ›",()->start(row.getKey(),false));
+                app.t.desks.clear();app.t.offset=0;
+                for(DataSnapshot row:rooms)app.t.desks.add(desk(row));
+                app.showSheet(BROWSE);
             }).addOnFailureListener(e->app.message("Oda listesi alınamadı."));
         }
     }
@@ -132,7 +163,7 @@ final class Social {
             else app.message("Devam eden masa  •  "+background.id);
             return;
         }
-        CloudLink link=new CloudLink(this);app.link=link;link.quick=fast;
+        CloudLink link=new CloudLink(this);app.link=link;link.quick=fast;link.mode=fast?0:app.t.roomMode;link.rounds=fast?1:app.t.roomRounds;
         app.t.seconds=-1;app.t.botLevel=app.t.difficulty;app.t.partners=true;app.t.inviteReady=false;
         app.t.cloudRoom=true;app.t.roomLabel="Online masa";app.t.roomInfo="Bağlanıyor…";app.t.chat="";
         app.showSheet(ROOM);
@@ -170,7 +201,7 @@ final class Social {
                 String code=str(r);
                 db.child("players/"+r.getKey()+"/name").get().addOnSuccessListener(n->{
                     if(active!=dialog)return;
-                    button(str(n)+" • Davete katıl  #"+code,()->{r.getRef().removeValue();start(code,false);});
+                    friend(r.getKey(),str(n),"Masa daveti");button("Davete katıl  #"+code,()->{r.getRef().removeValue();start(code,false);});
                     button("Daveti sil",()->r.getRef().removeValue());
                 });
             }
@@ -184,15 +215,16 @@ final class Social {
                 db.child("players/"+peer).get().addOnSuccessListener(n->{
                     if(active!=dialog)return;
                     String label=str(n.child("name"))+"   •   "+str(n.child("code"));
+                    friend(peer,str(n.child("name")),(friend?"Arkadaş • ":"İstek • ")+str(n.child("code")));
                     if(invite){
-                        button(label,()->{
+                        button("Davet et",()->{
                             if(app.link instanceof CloudLink&&app.t.sheet==ROOM)
                                 db.child("invites/"+peer+"/"+uid).setValue(app.t.roomInfo)
                                 .addOnSuccessListener(v->app.message("Davet gönderildi."))
                                 .addOnFailureListener(e->app.message("Davet gönderilemedi."));
                         });
                     }else{
-                        text((friend?"★ ":"İstek  •  ")+label,GOLD,16);
+
                         if(!friend)button("Kabul et",()->change(peer,true));
                         button(friend?"Arkadaşlıktan çıkar":"Reddet",()->{
                             if(!friend){change(peer,false);return;}

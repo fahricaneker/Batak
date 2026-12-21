@@ -7,7 +7,7 @@ import java.util.concurrent.*;
 import java.security.SecureRandom;
 import static com.fahricaneker.batak.Game.Phase.*;
 
-// One authoritative, single-deal Eşli table. Never receive serialized Java objects.
+// One authoritative table. Never receive serialized Java objects.
 final class Room implements Closeable {
     static final int PORT=24891;
     static final SecureRandom RNG=new SecureRandom();
@@ -69,12 +69,7 @@ final class Room implements Closeable {
     }
     synchronized void move(int p,int seq,int action){
         if(closed||seq!=version||game==null||bots[p]||game.controller()!=p||game.phase==TRICK||game.phase==DONE)return;
-        try{
-            if(game.phase==BID&&action>=300&&action<=313)game.call(action-300);
-            else if(game.phase==TRUMP&&action>=320&&action<=323)game.choose(action-320);
-            else if(game.phase==PLAY&&action>=0&&action<52)game.play(action);
-            else return;
-        }catch(IllegalArgumentException ignore){return;}
+        if(!game.act(p,action))return;
         advanced();
     }
     final boolean[] bots=new boolean[4];
@@ -94,7 +89,11 @@ final class Room implements Closeable {
     }
     private void advanced(){
         version++;broadcast("");
-        if(game.phase==DONE){
+        if(game.phase==DONE&&!game.complete()){
+            pending=timer.schedule(()->{
+                synchronized(this){if(!closed){game.deal();advanced();}}
+            },4000,TimeUnit.MILLISECONDS);
+        }else if(game.phase==DONE){
             if(result!=null)result.award(users,names,game.total[0]>game.total[1]?0:1);
             close();
         }else schedule();
@@ -112,16 +111,16 @@ final class Room implements Closeable {
             }
         },collect?trickDelay:botDelay,TimeUnit.MILLISECONDS);
     }
-    int level=1;
+    int level=1,mode=0,rounds=1;
     interface Network { void publish(String[] recipients,byte[][] packets); }
     Network network;
     synchronized void startInternet(String[] ids,String[] labels,Network transport){
         if(closed||game!=null||ids.length!=4||new HashSet<>(Arrays.asList(ids)).size()!=4)throw new IllegalStateException();
         System.arraycopy(ids,0,users,0,4);System.arraycopy(labels,0,names,0,4);
-        count=4;network=transport;
+        count=mode==3?3:4;network=transport;
         System.arraycopy(labels,0,original,0,4);
         for(int i=0;i<4;i++)if(bots[i])names[i]="Bot "+(i+1);
-        game=new Game(0);game.rng=RNG;game.round=0;game.difficulty=level;game.deal();broadcast("");schedule();
+        game=new Game(mode);game.limit=rounds;game.rng=RNG;game.round=0;game.difficulty=level;game.deal();broadcast("");schedule();
     }
     synchronized void broadcast(String chat){
         if(closed)return;
@@ -130,33 +129,13 @@ final class Room implements Closeable {
             for(int p=0;p<count;p++){
                 ByteArrayOutputStream bytes=network==null?null:new ByteArrayOutputStream();
                 DataOutputStream out=bytes==null?streams[p]:new DataOutputStream(bytes);
-                out.writeUTF(code);out.writeByte(count);out.writeUTF(chat);out.writeInt(version);
-                if(game!=null)write(out,p);
+                out.writeUTF(code);out.writeByte(game==null?count:4);out.writeUTF(chat);out.writeInt(version);
+                if(game!=null)game.packet(out,p,names);
                 out.flush();
                 if(bytes!=null)packets[p]=bytes.toByteArray();
             }
             if(network!=null)network.publish(users.clone(),packets);
         }catch(IOException e){close();}
-    }
-    static void list(DataOutputStream out,List<Integer> v,int shift)throws IOException{
-        out.writeByte(v.size());
-        for(int c:v)out.writeByte(shift<0?c:(c+4-shift)%4);
-    }
-    void write(DataOutputStream out,int p)throws IOException{
-        Game g=game;
-        out.writeByte(g.phase.ordinal());out.writeByte((g.turn+4-p)%4);
-        out.writeByte(g.owner<0?-1:(g.owner+4-p)%4);
-        out.writeByte(g.trump);out.writeByte(g.bid);out.writeBoolean(g.broken);
-        for(int i=0;i<4;i++){
-            int j=(i+p)%4;
-            out.writeUTF(names[j]);out.writeByte(g.calls[j]);out.writeByte(g.taken[j]);
-            list(out,j==p||j==g.openSeat()?g.hands.get(j):Collections.emptyList(),-1);
-        }
-        list(out,g.table,-1);list(out,g.seats,p);
-        out.writeByte(g.tricks.size());
-        for(Game.Trick t:g.tricks){
-            list(out,t.cards,-1);list(out,t.players,p);out.writeByte((t.winner+4-p)%4);
-        }
     }
     static int number(DataInputStream in,int min,int max)throws IOException{
         int x=in.readByte();if(x<min||x>max)throw new IOException();return x;
@@ -171,24 +150,40 @@ final class Room implements Closeable {
         ViewState(DataInputStream in)throws IOException{
             id=clean(in.readUTF(),8);count=number(in,1,4);msg=clean(in.readUTF(),34);seq=in.readInt();
             if(count<4)return;
-            g=new Game(0);
-            g.phase=Game.Phase.values()[number(in,0,5)];
-            g.turn=number(in,0,3);g.owner=number(in,-1,3);g.trump=number(in,-1,3);
-            g.bid=number(in,0,13);g.broken=in.readBoolean();
-            for(int i=0;i<4;i++){
-                names[i]=clean(in.readUTF(),7);g.calls[i]=number(in,-1,13);g.taken[i]=number(in,0,13);
-                g.hands.set(i,read(in,13,51));
+            int phase=number(in,0,9);
+            boolean extended=phase==9;
+            g=new Game(extended?number(in,0,3):0);
+            if(extended){
+                g.limit=number(in,1,12);
+                if(Game.rounds(g.limit)!=g.limit)throw new IOException();
+                g.round=number(in,1,g.limit);
+                for(int z=number(in,0,g.round);z>0;z--){
+                    int[] row=new int[g.total.length];
+                    for(int i=0;i<row.length;i++)g.total[i]+=row[i]=number(in,-16,16);
+                    g.history.add(row);
+                }
+                for(int c:read(in,4,51))g.received|=1L<<c;
+                phase=number(in,0,5);
             }
-            g.table=read(in,4,51);g.seats=read(in,4,3);
-            if(g.table.size()!=g.seats.size()||g.phase==TRICK&&g.table.size()!=4)throw new IOException();
-            for(int i=number(in,0,13);i>0;i--){
-                g.last=read(in,4,51);g.lastSeats=read(in,4,3);g.lastWinner=number(in,0,3);
-                if(g.last.size()!=4||g.lastSeats.size()!=4)throw new IOException();
+            if(phase>5)throw new IOException();
+            g.phase=Game.Phase.values()[phase];
+            int n=g.n;
+            g.turn=number(in,0,n-1);g.owner=number(in,-1,n-1);g.trump=number(in,-1,3);
+            g.bid=number(in,0,g.size);g.broken=in.readBoolean();
+            for(int i=0;i<n;i++){
+                names[i]=clean(in.readUTF(),7);g.calls[i]=number(in,-1,g.size);g.taken[i]=number(in,0,g.size);
+                g.hands.set(i,read(in,g.size+(g.phase==BURY?4:0),51));
+            }
+            g.table=read(in,n,51);g.seats=read(in,n,n-1);
+            if(g.table.size()!=g.seats.size()||g.phase==TRICK&&g.table.size()!=n)throw new IOException();
+            for(int i=number(in,0,g.size);i>0;i--){
+                g.last=read(in,n,51);g.lastSeats=read(in,n,n-1);g.lastWinner=number(in,0,n-1);
+                if(g.last.size()!=n||g.lastSeats.size()!=n)throw new IOException();
                 g.tricks.add(new Game.Trick(g));
             }
-            if(g.phase==BURY||g.phase==BID&&g.bid>=13||g.phase!=BID&&g.owner<0||
+            if(g.phase==BURY&&g.mode!=3||g.phase==BID&&g.bid>=g.size||g.mode!=2&&g.phase!=BID&&g.owner<0||
                (g.phase==PLAY||g.phase==TRICK||g.phase==DONE)&&g.trump<0)throw new IOException();
-            if(g.phase==DONE){g.total=new int[]{g.score(0),g.score(1)};g.history.add(g.total.clone());}
+            if(!extended&&g.phase==DONE){g.total=new int[]{g.score(0),g.score(1)};g.history.add(g.total.clone());}
         }
     }
     public synchronized void close(){

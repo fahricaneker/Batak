@@ -16,7 +16,30 @@ final class CloudLink extends Link {
     boolean owner,pub,started,finished,registered;
     int seat;
     boolean quick,locking,partners,away,online=true;
-    int level;
+    int level,mode,rounds=1,revision;
+    int cap(){return mode==3?3:4;}
+    void chairs(DataSnapshot meta,Desk desk,int rev,int i,int n){
+        if(!active()||started||revision!=rev)return;
+        if(i==cap()){
+            app.t.waiting=desk;app.message("");
+            if(owner&&pub&&n<cap()){
+                Map<String,Object> row=new HashMap<>();row.put("host",uid);row.put("hall",app.t.hall);
+                row.put("quick",quick);row.put("free",cap()-n);row.put("label",app.t.club.name+" • "+n+" / "+cap());
+                row.put("mode",mode);row.put("rounds",rounds);row.put("chairs",Arrays.asList(desk.seats));
+                ad.setValue(row).addOnSuccessListener(v->{
+                    if(active()&&!started)ad.onDisconnect().removeValue();
+                }).addOnFailureListener(e->fail("Açık oda listelenemedi."));
+            }
+            return;
+        }
+        String u=str(meta.child("slots/"+i));
+        if(u.isEmpty()){chairs(meta,desk,rev,i+1,n);return;}
+        db.child("players/"+u+"/name").get().addOnCompleteListener(task->{
+            String name=task.isSuccessful()?Room.clean(str(task.getResult()),8):"";
+            desk.seats[i]=""+(u.hashCode()&3)+(name.isEmpty()?"Oyuncu":name);
+            chairs(meta,desk,rev,i+1,n);
+        });
+    }
     final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
     final boolean[] vacant=new boolean[4];
     String signal(int code){return UUID.randomUUID()+":0:"+code+":";}
@@ -46,7 +69,7 @@ final class CloudLink extends Link {
         owner=true;pub=visible;seat=0;
         refs(""+(10000000+Room.RNG.nextInt(90000000)));
         Map<String,Object> meta=new HashMap<>();meta.put("host",uid);meta.put("public",pub);meta.put("hall",app.t.hall);
-        meta.put("quick",quick);
+        meta.put("quick",quick);meta.put("mode",mode);meta.put("rounds",rounds);
         meta.put("slots",Collections.singletonMap("0",uid));
         table.child("meta").get().addOnSuccessListener(existing->{
             if(!active())return;
@@ -64,16 +87,17 @@ final class CloudLink extends Link {
     void take(boolean quick,int attempts){
         table.child("meta").get().addOnSuccessListener(d->{
             if(!active())return;
+            Desk settings=Social.desk(d);mode=settings.mode;rounds=settings.rounds;
             pub=Boolean.TRUE.equals(d.child("public").getValue());
             if(pub)app.t.hall=social.hall(d);
             if(d.child("started").exists()&&d.child("roster").exists()){
-                for(int i=1;i<4;i++)if(uid.equals(str(d.child("roster/"+i)))){
+                for(int i=1;i<cap();i++)if(uid.equals(str(d.child("roster/"+i)))){
                     seat=i;started=true;attach();return;
                 }
             }
             if(quick&&!Boolean.TRUE.equals(d.child("quick").getValue())){create(true);return;}
             int free=0;
-            for(int i=1;i<4;i++)if(!d.child("slots/"+i).exists()){free=i;break;}
+            for(int i=1;i<cap();i++)if(!d.child("slots/"+i).exists()){free=i;break;}
             if(!d.exists()||d.child("started").exists()||free==0||attempts>3||quick&&!pub){
                 if(quick)create(true);else fail("Oda kapalı, dolu veya kod yanlış.");
                 return;
@@ -94,7 +118,7 @@ final class CloudLink extends Link {
         }).addOnFailureListener(e->fail("Koltuk kaydedilemedi."));
     }
     void attach(){
-        registered=true;
+        registered=true;app.t.waiting=new Desk(id,mode,rounds);
         app.t.roomInfo=id;app.t.roomLabel=pub?app.t.hallName()+" • Açık oda":"Özel oda";app.t.inviteReady=owner;
         app.message("");
         listen(table.child("meta"),this::lobby);
@@ -118,7 +142,7 @@ final class CloudLink extends Link {
         if(!meta.exists()){fail("Masa kapandı.");return;}
         if(meta.child("started").exists()){
             if(owner&&started&&host!=null&&!host.closed){
-                for(int i=1;i<4;i++){
+                for(int i=1;i<cap();i++){
                     int p=pos(i);
                     if(!vacant[p]&&!meta.child("slots/"+i).exists()){
                         host.automate(p,true);
@@ -141,16 +165,10 @@ final class CloudLink extends Link {
         if(started||locking)return;
         if(!uid.equals(str(meta.child("slots/"+seat)))){fail("Koltuk bulunamadı.");return;}
         int n=0;
-        for(int i=0;i<4;i++)if(meta.child("slots/"+i).exists())n++;
-        app.t.chat=n+" oyuncu   •   "+(4-n)+" boş koltuk";app.message("");
-        if(owner&&pub&&n<4){
-            Map<String,Object> row=new HashMap<>();row.put("host",uid);row.put("hall",app.t.hall);
-            row.put("quick",quick);row.put("free",4-n);row.put("label",app.t.club.name+"   •   "+n+" / 4");
-            ad.setValue(row).addOnSuccessListener(v->{
-                if(active()&&!started)ad.onDisconnect().removeValue();
-            }).addOnFailureListener(e->fail("Açık oda listelenemedi."));
-        }
-        if(owner&&n==4)begin(false);
+        for(int i=0;i<cap();i++)if(meta.child("slots/"+i).exists())n++;
+        app.t.chat=n+" oyuncu   •   "+(cap()-n)+" boş koltuk";app.message("");
+        chairs(meta,new Desk(id,mode,rounds),++revision,0,n);
+        if(owner&&n==cap())begin(false);
     }
     boolean presenceSet,hostLost;
     final Runnable timeout=()->{
@@ -178,12 +196,12 @@ final class CloudLink extends Link {
     }
     void begin(boolean fill){
         if(!owner||started||locking||!active())return;
-        locking=true;partners=app.t.partners;level=app.t.botLevel;
+        locking=true;partners=mode==0&&app.t.partners;level=app.t.botLevel;
         app.t.chat="Kartlar hazırlanıyor…";app.message("");
         table.child("meta").runTransaction(new Transaction.Handler(){
             public Transaction.Result doTransaction(MutableData m){
                 if(!uid.equals(m.child("host").getValue())||m.child("started").getValue()!=null)return Transaction.abort();
-                if(!fill&&m.child("slots").getChildrenCount()!=4)return Transaction.abort();
+                if(!fill&&m.child("slots").getChildrenCount()!=cap())return Transaction.abort();
                 m.child("roster").setValue(m.child("slots").getValue());
                 m.child("started").setValue(true);
                 return Transaction.success(m);
@@ -197,7 +215,7 @@ final class CloudLink extends Link {
                 if(pub){ad.removeValue();ad.onDisconnect().cancel();}
                 for(int i=0;i<4;i++){
                     int p=pos(i);
-                    String u=str(m.child("roster/"+i));
+                    String u=i<cap()?str(m.child("roster/"+i)):"";
                     vacant[p]=u.isEmpty();
                     ids[p]=vacant[p]?"bot-"+UUID.randomUUID():u;
                     if(!vacant[p]&&!m.child("slots/"+i).exists())table.child("meta/slots/"+i).setValue(u);
@@ -209,7 +227,7 @@ final class CloudLink extends Link {
     void loadName(int i){
         if(!active())return;
         if(i==4){
-            host=new Room(id);host.level=level;
+            host=new Room(id);host.level=level;host.mode=mode;host.rounds=rounds;
             for(int k=0;k<4;k++)host.automate(k,vacant[k]);
             host.startInternet(ids,labels,(players,packets)->app.runOnUiThread(()->{
                 if(!active())return;
@@ -228,7 +246,7 @@ final class CloudLink extends Link {
     }
     void commands(DataSnapshot actions){
         if(host==null||host.closed)return;
-        for(int i=0;i<4;i++){
+        for(int i=0;i<cap();i++){
             String a=str(actions.child(""+i));
             if(a.isEmpty()||a.equals(previous[i]))continue;
             previous[i]=a;
@@ -253,11 +271,11 @@ final class CloudLink extends Link {
             Room.ViewState v=new Room.ViewState(new DataInputStream(new ByteArrayInputStream(raw)));
             if(v.g==null||!id.equals(v.id)||v.seq<version)throw new IOException();
             if(away){
-                if(v.g.phase==Game.Phase.DONE){finished=true;handler.postDelayed(this::close,12000);}
+                if(v.g.complete()){finished=true;handler.postDelayed(this::close,12000);}
                 return;
             }
             if(v.seq>version)social.hide();
-            finished=v.g.phase==Game.Phase.DONE;
+            finished=v.g.complete();
             app.t.returnCode="";
             app.receive(this,v,"");
         }catch(IOException|IllegalArgumentException e){fail("Masa verisi okunamadı.");}

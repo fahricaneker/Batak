@@ -2,7 +2,36 @@ package com.fahricaneker.batak;
 import java.util.*;
 import static com.fahricaneker.batak.Game.Phase.*;
 public class GameTest {
-    public static void main(String[] args){
+    static void rooms()throws Exception{
+        for(int mode=0;mode<4;mode++){
+            Game g=new Game(mode);g.limit=4;
+            String[] names={"A","B","C","D"};
+            for(int r=1;r<=g.limit;r++){
+                if(r>1)g.deal();
+                do{
+                    for(int p=0;p<g.n;p++){
+                        java.io.ByteArrayOutputStream buf=new java.io.ByteArrayOutputStream();
+                        java.io.DataOutputStream out=new java.io.DataOutputStream(buf);
+                        out.writeUTF("12345678");out.writeByte(4);out.writeUTF("");out.writeInt(1);
+                        g.packet(out,p,names);
+                        Game v=new Room.ViewState(new java.io.DataInputStream(new java.io.ByteArrayInputStream(buf.toByteArray()))).g;
+                        assert v.mode==mode&&v.round==r&&v.limit==4&&v.hands.get(0).equals(g.hands.get(p));
+                        assert v.received==(p==g.turn?g.received:0);
+                        assert v.total[0]==g.total[p%g.total.length];
+                        for(int i=1;i<v.n;i++)if(i!=v.openSeat())assert v.hands.get(i).isEmpty();
+                    }
+                    if(g.phase==DONE)break;
+                    if(g.phase==BURY){
+                        int k=1;for(int c:g.hands.get(g.turn).subList(0,4))k=k*52+c;
+                        if(!g.act(g.turn,k))throw new AssertionError();
+                    }else g.step();
+                }while(true);
+                assert g.complete()==(r==4);
+            }
+        }
+    }
+    public static void main(String[] args)throws Exception{
+        rooms();
         Game bury=new Game(3);
         List<Integer> incoming=new ArrayList<>(bury.kitty);
         bury.call(16);

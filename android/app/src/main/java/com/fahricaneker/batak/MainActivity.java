@@ -15,6 +15,7 @@ import static com.fahricaneker.batak.Table.*;
 
 public class MainActivity extends Activity {
     private Game game;
+    Bitmap portraits(){return board.players;}
     private Board board;
     final Table t=new Table();
     Link link;
@@ -118,17 +119,21 @@ public class MainActivity extends Activity {
         if(source.version>=v.seq){if(source.version==v.seq){t.names=v.names;board.invalidate();}return;}
         t.hover=down=-1;
         source.version=v.seq;
-        if(!t.online){t.sheet=0;paused=false;t.online=true;t.rounds=1;beginDeal();t.chat="";}
+        if(!t.online||game==null||game.round!=v.g.round){t.sheet=0;paused=false;t.online=true;t.rounds=v.g.limit;beginDeal();t.chat="";}
         if(v.g.table.size()>0&&(game==null||game.table.size()<v.g.table.size())){
             int p=v.g.seats.get(v.g.seats.size()-1);
             animate(p==1?61:p==3?439:250,p==0?823:p==2?234:380);
         }
         t.names=v.names;game=v.g;
         if(t.showHand&&game.openSeat()<0){t.showHand=false;paused=false;}
-        if(game.phase==DONE){recordMatch();result=SystemClock.uptimeMillis();if(Table.leading(game))playClip(4);}
+        if(game.complete()){recordMatch();result=SystemClock.uptimeMillis();if(Table.leading(game))playClip(4);}
         refresh();
     }
     private void clubAction(int code){
+        if(t.configure(code)){board.invalidate();return;}
+        if(code==CREATE){showSheet(ONLINE);connect(t.roomType,"");return;}
+        if(code==LOBBY){showSheet(ONLINE);connect(code,"");return;}
+        if(code==SIT||code==SIT+1){String id=t.desks.get(t.offset+code-SIT).id;showSheet(ONLINE);connect(INVITE,id);return;}
         Club c=t.club;
         if(code==CLOSE_SCORES){if(t.sheet==ROOM)menu();else if(t.sheet==ONLINE)showSheet(SALONS);else closeOverlay();return;}
         if(code>=HALL&&code<HALL+3){t.hall=code-HALL;showSheet(ONLINE);return;}
@@ -272,6 +277,7 @@ public class MainActivity extends Activity {
         board.invalidate();
     }
     @Override public void onBackPressed(){
+        if(t.sheet==SETUP||t.sheet==BROWSE){showSheet(ONLINE);return;}
         if(t.sheet==ROOM){menu();return;}
         if(t.sheet==ONLINE){showSheet(SALONS);return;}
         if(t.sheet!=0||t.showScores||t.showHand){closeOverlay();return;}
@@ -371,7 +377,7 @@ public class MainActivity extends Activity {
         }
         if(t.online){
             if(code==NEXT&&g.phase==DONE)menu();
-            else if(g.humanTurn()&&link!=null)link.send(code,"");
+            else if(g.humanTurn()&&link!=null){int k=g.onlineAction(code);if(k>=0)link.send(k,"");board.invalidate();}
             return;
         }
         if(code==NEXT&&g.phase==DONE){if(g.round>=t.rounds)game=newMatch(g.mode);else g.deal();beginDeal();}
@@ -416,6 +422,7 @@ public class MainActivity extends Activity {
                 clip.reset();clip.addCircle(x,y,d/2,Path.Direction.CW);
                 canvas.save();canvas.clipPath(clip);paint.setColor(Color.WHITE);canvas.drawBitmap(avatar,null,rect,paint);canvas.restore();return;
             }
+            i%=4;
             if(players==null){text(NAMES[i].substring(0,1),x,y,d*.5f,CREAM,false);return;}
             int n=players.getWidth()/2,l=i%2*n,top=i/2*n;
             source.set(l,top,l+n,top+n);rect.set(x-d/2,y-d/2,x+d/2,y+d/2);

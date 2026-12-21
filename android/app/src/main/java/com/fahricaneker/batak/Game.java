@@ -1,7 +1,7 @@
 package com.fahricaneker.batak;
 
 import java.util.*;
-import java.io.Serializable;
+import java.io.*;
 
 final class Game implements Serializable {
     private static final long serialVersionUID=1;
@@ -144,6 +144,62 @@ final class Game implements Serializable {
     int score(int i){
         int count=count(i),goal=goal(i);
         return count>=goal?count:-goal;
+    }
+    int limit=1;
+    boolean complete(){return phase==Phase.DONE&&round>=limit;}
+    static int rounds(int n){return n==4||n==8||n==12?n:1;}
+    int onlineAction(int code){
+        if(phase!=Phase.BURY)return code;
+        if(code>=0&&code<52&&hands.get(0).contains(code)){
+            if(!selected.remove(Integer.valueOf(code))&&selected.size()<4)selected.add(code);
+        }else if(code==105&&selected.size()==4){
+            int k=1;
+            for(int c:selected)k=k*52+c;
+            return k;
+        }
+        return -1;
+    }
+    boolean act(int p,int k){
+        if(p!=controller())return false;
+        try{
+            if(phase==Phase.BID&&k>=300&&k<=300+size)call(k-300);
+            else if(phase==Phase.BURY&&k>=7311616&&k<14623232){
+                ArrayList<Integer> cards=new ArrayList<>();
+                for(int i=0;i<4;i++){cards.add(k%52);k/=52;}
+                if(new HashSet<>(cards).size()!=4||!hands.get(turn).containsAll(cards))return false;
+                selected=cards;bury();
+            }else if(phase==Phase.TRUMP&&k>=320&&k<=323)choose(k-320);
+            else if(phase==Phase.PLAY&&k>=0&&k<52)play(k);
+            else return false;
+        }catch(IllegalArgumentException e){return false;}
+        return true;
+    }
+    void sendList(DataOutputStream out,List<Integer> v,int shift)throws IOException{
+        out.writeByte(v.size());
+        for(int c:v)out.writeByte(shift<0?c:(c+n-shift)%n);
+    }
+    void packet(DataOutputStream out,int p,String[] names)throws IOException{
+        if(mode!=0||limit!=1){
+            out.writeByte(9);out.writeByte(mode);out.writeByte(limit);out.writeByte(round);
+            out.writeByte(history.size());
+            for(int[] row:history)for(int i=0;i<row.length;i++)out.writeByte(row[(p+i)%row.length]);
+            List<Integer> fresh=new ArrayList<>();
+            if(phase==Phase.BURY&&turn==p)for(int c:hands.get(p))if((received&(1L<<c))!=0)fresh.add(c);
+            sendList(out,fresh,-1);
+        }
+        out.writeByte(phase.ordinal());out.writeByte((turn+n-p)%n);
+        out.writeByte(owner<0?-1:(owner+n-p)%n);
+        out.writeByte(trump);out.writeByte(bid);out.writeBoolean(broken);
+        for(int i=0;i<n;i++){
+            int j=(i+p)%n;
+            out.writeUTF(names[j]);out.writeByte(calls[j]);out.writeByte(taken[j]);
+            sendList(out,j==p||j==openSeat()?hands.get(j):Collections.emptyList(),-1);
+        }
+        sendList(out,table,-1);sendList(out,seats,p);
+        out.writeByte(tricks.size());
+        for(Trick t:tricks){
+            sendList(out,t.cards,-1);sendList(out,t.players,p);out.writeByte((t.winner+n-p)%n);
+        }
     }
     int preferred(){
         int[] weight=new int[4]; int best=0;
