@@ -1,6 +1,7 @@
 package com.fahricaneker.batak;
 import org.teavm.jso.*;
 import java.util.*;
+import java.io.*;
 import static com.fahricaneker.batak.Table.*;
 import static com.fahricaneker.batak.Game.Phase.*;
 
@@ -191,7 +192,72 @@ public class Web implements Table.Art {
    case 25:return c.coins;
    case 26:return c.owned;
    case 27:return c.deck;
+   case 28:return t.inviteReady?1:0;
+   case 29:return t.partners?1:0;
+   case 30:return t.botLevel;
+   case 31:host=new Host();host.game.difficulty=a;break;
+   case 32:return host.action(a,b);
+   case 33:host.publish(a,s);break;
+   case 34:return host.game.phase==DONE?-2:host.game.phase==TRICK?-1:host.game.controller();
+   case 35:return game==null?-1:game.phase.ordinal();
+   case 36:return t.fast?1:0;
+   case 37:t.returnCode=s;break;
+   case 38:return t.hall;
+   case 39:if(t.sheet==ROOM)t.inviteReady=false;break;
+   case 40:if(t.sheet==ROOM)t.inviteReady=true;break;
+   case 41:if(t.sheet==ROOM)close();break;
   }
   return 0;
+ }
+
+ Host host;
+ static final class Host {
+  Game game=new Game(0);String[] names={"","","",""};
+  int action(int p,int code){
+   if(game.phase==DONE)return 0;
+   if(p==-1){game.step();return 1;}
+   if(game.controller()!=p)return 0;
+   try{
+    if(game.phase==BID&&code>=300&&code<=313)game.call(code-300);
+    else if(game.phase==TRUMP&&code>=320&&code<=323)game.choose(code-320);
+    else if(game.phase==PLAY&&code>=0&&code<52)game.play(code);
+    else return 0;
+   }catch(IllegalArgumentException e){return 0;}
+   return 1;
+  }
+  void publish(int version,String data){
+   String[] a=data.split("\n",6);
+   for(int j=0;j<4;j++)names[j]=a[j+1];
+   for(int i=0;i<4;i++)try{
+    ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+    DataOutputStream out=new DataOutputStream(bytes);
+    out.writeUTF(a[0]);out.writeByte(4);out.writeUTF(a[5]);out.writeInt(version);
+    write(out,i);out.flush();
+    StringBuilder b=new StringBuilder();
+    for(byte v:bytes.toByteArray())b.append((char)(v&255));
+    event(10,i,b.toString());
+   }catch(IOException ignored){}
+  }
+    static void list(DataOutputStream out,List<Integer> v,int shift)throws IOException{
+        out.writeByte(v.size());
+        for(int c:v)out.writeByte(shift<0?c:(c+4-shift)%4);
+    }
+    void write(DataOutputStream out,int p)throws IOException{
+        Game g=game;
+        out.writeByte(g.phase.ordinal());out.writeByte((g.turn+4-p)%4);
+        out.writeByte(g.owner<0?-1:(g.owner+4-p)%4);
+        out.writeByte(g.trump);out.writeByte(g.bid);out.writeBoolean(g.broken);
+        for(int i=0;i<4;i++){
+            int j=(i+p)%4;
+            out.writeUTF(names[j]);out.writeByte(g.calls[j]);out.writeByte(g.taken[j]);
+            list(out,j==p||j==g.openSeat()?g.hands.get(j):Collections.emptyList(),-1);
+        }
+        list(out,g.table,-1);list(out,g.seats,p);
+        out.writeByte(g.tricks.size());
+        for(Game.Trick t:g.tricks){
+            list(out,t.cards,-1);list(out,t.players,p);out.writeByte((t.winner+4-p)%4);
+        }
+    }
+
  }
 }
